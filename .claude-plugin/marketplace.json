@@ -1,0 +1,13 @@
+{
+  "name": "tastequay-local",
+  "owner": {
+    "name": "kirie123"
+  },
+  "plugins": [
+    {
+      "name": "tastequay",
+      "source": "./plugins/tastequay",
+      "description": "Compare drafts and reuse confirmed preferences in chat."
+    }
+  ]
+}

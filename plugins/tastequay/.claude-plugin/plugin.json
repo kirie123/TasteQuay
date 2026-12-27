@@ -1,0 +1,13 @@
+{
+  "name": "tastequay",
+  "version": "0.1.0",
+  "description": "Compare real drafts in chat and carry confirmed preferences across sessions.",
+  "author": {
+    "name": "kirie123"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/kirie123/TasteQuay",
+  "network": {
+    "hosts": []
+  }
+}

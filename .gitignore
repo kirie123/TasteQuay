@@ -1,0 +1,12 @@
+/target/
+/dist/
+/data/
+*.sqlite*
+*.db
+*.db-*
+.env
+*.log
+node_modules/
+*.tmp
+.DS_Store
+Thumbs.db

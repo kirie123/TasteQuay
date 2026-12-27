@@ -1,0 +1,27 @@
+[package]
+name = "tastequay"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+repository = "https://github.com/kirie123/TasteQuay"
+description = "Local, human-reviewed creative comparisons and reusable preferences for agents"
+license = "MIT"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+rand = "0.8"
+rusqlite = { version = "0.39", features = ["bundled", "serde_json", "backup", "fallible_uint"] }
+schemars = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+unicode-normalization = "0.1"
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = "thin"

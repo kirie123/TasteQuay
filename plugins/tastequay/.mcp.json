@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tastequay": {
+      "command": "tastequay",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

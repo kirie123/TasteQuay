@@ -1,0 +1,25 @@
+{
+  "name": "tastequay",
+  "version": "0.1.0",
+  "description": "Compare real drafts in chat. Remember the reasons behind decisions across sessions.",
+  "author": {
+    "name": "kirie123"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "TasteQuay",
+    "shortDescription": "Compare drafts in chat and reuse confirmed preferences.",
+    "longDescription": "Keep alternatives, feedback, references and preferences in a shared local library. Works with the tools you already use to create.",
+    "developerName": "kirie123",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Create three distinct drafts and let me compare them in chat.",
+      "Continue my last review and show what I asked the next draft to keep."
+    ]
+  }
+}
