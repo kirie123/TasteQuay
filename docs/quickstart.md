@@ -2,7 +2,7 @@
 
 **Keep your design and writing preferences across sessions.** TasteQuay is a local-first MCP server and Agent Skill. Compare drafts in chat, keep specific parts of different versions, and tell your agent which decisions should carry over to the next brief.
 
-[中文首页](../README.md) · [Install](#install) · [Try a review](#try-a-review) · [MCP setup](#mcp-setup)
+[Project overview](../README.md) · [简体中文](../README.zh-CN.md) · [Install](#install) · [Try a review](#try-a-review) · [MCP setup](#mcp-setup)
 
 > Use the form from B with the colors from A. For future posters in this project, open with a question the customer actually asks.
 
