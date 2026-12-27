@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 pub const MAX: usize = 2048;
+const ETAG_LENGTH: usize = 16;
 const OPS: &[&str] = &[
     "session_manage",
     "candidate_submit",
@@ -24,13 +25,13 @@ pub fn catalog() -> Value {
     recall["properties"]["limit"] = json!({"type":"integer","minimum":1,"maximum":12,"default":4});
     recall["properties"]["if_unchanged"] = json!({"type":"string"});
     json!({"tools":[
-        {"name":"taste_recall","description":"Scoped rule and reference summaries only. Reuse etag as if_unchanged. Skip aspects overridden by this brief.",
+        {"name":"taste_recall","description":"Read confirmed rules and references for the exact project, type, audience and channel. Skip overridden aspects. Check partial rules, overlaps and exceptions before use. Reuse etag as if_unchanged.",
             "inputSchema":recall,"annotations":{"readOnlyHint":true,"openWorldHint":false}},
         {"name":"taste_open","description":"Open one ID. Default summary. part: detail, a field (e.g. reason, annotations, result), text, or preview (explicit media). Pass next as offset.",
             "inputSchema":{"type":"object","required":["id"],"additionalProperties":false,
             "properties":{"id":{"type":"string"},"part":{"type":"string"},"offset":{"type":"integer","minimum":0},"if_unchanged":{"type":"string"}}},
             "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-        {"name":"taste_action","description":"Omit args to see one operation's usage. Supply args to execute. Wait for a real reply before review_record. Confirmation required for lasting rules.",
+        {"name":"taste_action","description":"Omit args for help. Supply args to execute. Filter lists by project. Start reviews only on request. Wait for the user's reply before review_record. Lasting rules need human confirmation.",
             "inputSchema":{"type":"object","additionalProperties":false,"required":["op"],
             "properties":{"op":{"type":"string","enum":OPS},"args":{"type":"object","additionalProperties":true}}},
             "annotations":{"readOnlyHint":false,"destructiveHint":true,"openWorldHint":false}}
@@ -55,17 +56,61 @@ impl Action {
     }
 }
 pub fn help(name: &str) -> Value {
-    let usage=match name{
-        "session_manage"=>"action=info gives executable/home/import_root. list(project?, state?, offset?). create(project, artifact_type, title, goal, audience?, channel?, constraints?). get(session_id, round?). For context use taste_open on the session ID.",
-        "candidate_submit"=>"session_id, round, title, artifact. Optional design_intent, parents (earlier candidate IDs), references (ref IDs), applied_preferences (confirmed IDs). Artifact is exactly one of {text}, {path} relative to import_root, {asset_id}, {base64}.",
-        "review_request"=>"session_id, round, optional revision for optimistic locking, blind (default true), question. Freezes all candidates. Next taste_open(id=review_id,part=preview). Show work in frozen order, then wait.",
-        "review_record"=>"review_id, user_reply (actual wording), decision (select | revise | reject_all), base_candidate (letter or ID), feedback?, preserve?: [{candidate_id: letter or ID,mark:{aspect,note?,region?:[x,y,w,h]}}]. Select requires a final base; mixing means revise. Reject all takes no base or picks. This never creates rules.",
-        "reference_manage"=>"action=add(project, artifact_type, title, artifact, source?, notes?, tags?); artifact is {text}, {path} under import_root, or {asset_id}. Empty project means personal. search(project?, artifact_type?, query?, offset?). annotate(reference_id,mark:{aspect,note,region? or lines? or time_ms?}). get(reference_id). remove(reference_id) needs delete capability. Open by ID for media.",
-        "taste_learn"=>"project (explicit empty string for personal), artifact_type (* for all), aspect, rule, reason, optional exceptions, channel, audience, review_id and polarity (prefer | avoid). Creates only a proposal.",
-        "taste_list"=>"Optional project (exact), state (confirmed | proposed), limit, offset. Use {} for recent items.",
-        "taste_confirm"=>"preference_id. Show the exact rule and scope first. Requires native approval; do not approve for the user.",
-        "taste_forget"=>"preference_id. Remove just that rule after explicit authorization; review evidence stays.",
-        _=>"Unknown operation"
+    let usage = match name {
+        "session_manage" => concat!(
+            "action=info returns executable/home/import_root. ",
+            "list(project, state?, limit?, offset?) for this exact project. ",
+            "create(project, artifact_type, title, goal, audience?, channel?, constraints?: string) ",
+            "only for requested comparisons. get(session_id, round?). ",
+            "Use taste_open(id=session_id) to refresh."
+        ),
+        "candidate_submit" => concat!(
+            "session_id, round (required positive integer), title, artifact ",
+            "(one of {text}, {path} relative to import_root, {asset_id}, {base64}). ",
+            "Optional design_intent, parents (earlier candidate IDs), references (ref IDs), ",
+            "applied_preferences (confirmed IDs). Returns the current session revision. ",
+            "Refresh and verify the candidate set on retries or concurrent edits."
+        ),
+        "review_request" => concat!(
+            "session_id, round (required positive integer). Optional revision ",
+            "(latest session revision after submissions), blind (default true), question. ",
+            "On conflict refresh and verify the candidates. Freezes the round. ",
+            "Use taste_open(id=review_id,part=preview). Show the work in frozen order and wait."
+        ),
+        "review_record" => concat!(
+            "review_id, user_reply (actual wording), decision (select | revise | reject_all), ",
+            "base_candidate (letter or ID), feedback?, ",
+            "preserve?: [{candidate_id: letter or ID,mark:{aspect,note?,region?:[x,y,w,h]}}]. ",
+            "Select requires a final base. Mixing means revise. ",
+            "Reject all takes no base or picks. This never creates rules."
+        ),
+        "reference_manage" => concat!(
+            "Read with action=search(project, artifact_type?, query?, limit?, offset?) ",
+            "or get(reference_id) for a summary. Use taste_open(id=reference_id,part=annotations) ",
+            "for notes or part=preview for media. ",
+            "Write via add(project, artifact_type, title, artifact, source?, notes?, tags?) ",
+            "with {text}, {path} under import_root or {asset_id}. Empty project means personal. ",
+            "annotate(reference_id, mark:{aspect,note,region? or lines? or time_ms?}) adds a note. ",
+            "remove(reference_id) requires delete capability."
+        ),
+        "taste_learn" => concat!(
+            "Only on request. project (explicit empty string for personal), ",
+            "artifact_type (* for all), aspect, rule, reason, exceptions?: string, ",
+            "channel?, audience?, review_id?, polarity? (prefer | avoid). ",
+            "Creates a proposal pending human confirmation."
+        ),
+        "taste_list" => concat!(
+            "Locate by exact project (empty for personal). Optional state (confirmed | proposed), ",
+            "limit, offset. Omit project only for an explicit library-wide request. ",
+            "Read partial scopes with taste_open(id=preference_id,part=detail). ",
+            "Apply only matches from taste_recall with the original scope."
+        ),
+        "taste_confirm" => concat!(
+            "preference_id. Show the exact rule and scope first. ",
+            "Requires native approval. Never approve for the user."
+        ),
+        "taste_forget" => "preference_id. Remove just that rule after explicit authorization. Review evidence stays.",
+        _ => "Unknown operation",
     };
     json!({"op":name,"args":usage})
 }
@@ -111,11 +156,24 @@ fn summary(v: &Value) -> Value {
             "view_round",
         ],
     );
-    for k in ["title", "project", "aspect", "artifact_type", "rule"] {
+    for k in [
+        "title",
+        "project",
+        "artifact_type",
+        "audience",
+        "channel",
+        "aspect",
+        "rule",
+    ] {
         if !v[k].is_null() {
             let part = short(&v[k], if k == "rule" { 96 } else { 48 });
             if part != v[k] {
-                out["partial"] = json!(true)
+                out["partial"] = json!(true);
+                if v.get("preference_id").is_some()
+                    && matches!(k, "project" | "artifact_type" | "audience" | "channel")
+                {
+                    out["scope_partial"] = json!(true);
+                }
             }
             out[k] = part;
         }
@@ -144,7 +202,7 @@ fn summary(v: &Value) -> Value {
     out
 }
 fn etag(v: &Value) -> String {
-    format!("{:x}", Sha256::digest(v.to_string()))[..16].to_owned()
+    format!("{:x}", Sha256::digest(v.to_string()))[..ETAG_LENGTH].to_owned()
 }
 fn stamp(mut out: Value, prior: Option<&str>) -> Value {
     let hash = etag(&out);
@@ -194,6 +252,18 @@ fn page_value(v: Value, offset: usize, prior: Option<&str>) -> Result<Value> {
     }
     Ok(stamp(out, prior))
 }
+
+// Charge serialized UTF-8 (including escapes) and the comma between items.
+fn append_if_fits(items: &mut Vec<Value>, item: Value, remaining: &mut usize) -> Option<Value> {
+    let cost = size(&item) + usize::from(!items.is_empty());
+    if cost > *remaining {
+        return Some(item);
+    }
+    *remaining -= cost;
+    items.push(item);
+    None
+}
+
 fn recall(c: &Connection, mut args: Value) -> Result<Value> {
     let prev = args.as_object_mut().and_then(|o| o.remove("if_unchanged"));
     check(
@@ -209,31 +279,40 @@ fn recall(c: &Connection, mut args: Value) -> Result<Value> {
     )?;
     let page = k::matches(c, &a, limit)?;
     let mut out = json!({"preferences":[],"references":[],"truncated":page.truncated});
+    // Reserve the exact stamp overhead. Switching false to true only saves space.
+    let stamp_bytes = r#","etag":"""#.len() + ETAG_LENGTH;
+    let mut remaining = budget - size(&out) - stamp_bytes;
     for (key, record) in page.items {
-        let v = &record;
-        let mut item = summary(v);
+        let mut item = summary(&record);
         item.as_object_mut().unwrap().remove("status");
-        out[key].as_array_mut().unwrap().push(item);
-        if size(&out) + 36 > budget {
-            out[key].as_array_mut().unwrap().pop();
-            out["truncated"] = json!(true);
-            // Even at the smallest budget, return an addressable record instead of
-            // silently dropping the most important long rule.
-            if out[key].as_array().unwrap().is_empty() {
-                let mut pointer = fields(v, &["preference_id", "reference_id", "polarity"]);
-                pointer["partial"] = json!(true);
-                let label = if key == "preferences" {
-                    "aspect"
-                } else {
-                    "title"
-                };
-                pointer[label] = short(&v[label], 18);
-                out[key].as_array_mut().unwrap().push(pointer);
-                if size(&out) + 36 > budget {
-                    out[key].as_array_mut().unwrap().pop();
-                }
-            }
+        let items = out[key].as_array_mut().unwrap();
+        let Some(item) = append_if_fits(items, item, &mut remaining) else {
+            continue;
+        };
+        // An overlap belongs to this query. Opening the stored rule cannot recover
+        // it. Keep decision flags from the summary even when the label won't fit.
+        let mut pointer = fields(
+            &item,
+            &[
+                "preference_id",
+                "reference_id",
+                "polarity",
+                "check_overlap",
+                "has_exceptions",
+            ],
+        );
+        pointer["partial"] = json!(true);
+        let label = if key == "preferences" {
+            "aspect"
+        } else {
+            "title"
+        };
+        pointer[label] = short(&item[label], 18);
+        if let Some(mut bare) = append_if_fits(items, pointer, &mut remaining) {
+            bare.as_object_mut().unwrap().remove(label);
+            append_if_fits(items, bare, &mut remaining);
         }
+        out["truncated"] = json!(true);
     }
     Ok(stamp(out, prev.as_ref().and_then(Value::as_str)))
 }
@@ -379,8 +458,34 @@ pub(crate) fn execute(
     if name == "taste_open" {
         return open(c, serde_json::from_value(args)?, access);
     }
-    if name == "reference_manage" && args["action"] == "preview" {
-        return Err(invalid("Use taste_open with part=preview"));
+    if name == "reference_manage" {
+        match args["action"].as_str() {
+            Some("get") => {
+                // Validate the whole action, but read only the header and count.
+                let k::Reference::Get { reference_id } = serde_json::from_value(args)? else {
+                    return Err(invalid("Expected reference_manage.get"));
+                };
+                let mut head = summary(&k::ref_header(c, &reference_id)?);
+                head["read"] = json!("taste_open(id=reference_id,part=annotations) for notes or part=preview for media.");
+                return page_value(head, 0, None);
+            }
+            Some("list") => {
+                return Err(invalid(
+                    "Use reference_manage with action=search and the project.",
+                ))
+            }
+            Some("preview") => {
+                return Err(invalid(
+                    "Use taste_open(id=reference_id,part=preview) for media.",
+                ))
+            }
+            Some("annotate")
+                if !args["mark"]["aspect"].is_string() || !args["mark"]["note"].is_string() =>
+            {
+                return Err(invalid("reference_manage.annotate writes a note and requires mark with string fields aspect and note. To read, use taste_open(id=reference_id,part=annotations)."));
+            }
+            _ => {}
+        }
     }
     let offset = args["offset"].as_u64().unwrap_or(0);
     if matches!(name, "taste_list") || matches!(args["action"].as_str(), Some("list" | "search")) {
@@ -397,10 +502,30 @@ pub(crate) fn execute(
     let v = Store::dispatch(c, name, args, access)?;
     if let Some(items) = v["items"].as_array() {
         let mut out = json!({"items":[]});
+        if name == "taste_list" {
+            out["usage"] =
+                json!("Locate only. Apply rules via taste_recall with the original scope.");
+        }
+        // Leave room for next_offset. Count only the records that were emitted.
+        let mut remaining = MAX - size(&out) - 64;
+        let rows = out["items"].as_array_mut().unwrap();
         for item in items {
-            out["items"].as_array_mut().unwrap().push(summary(item));
-            if size(&out) > MAX - 64 {
-                out["items"].as_array_mut().unwrap().pop();
+            if append_if_fits(rows, summary(item), &mut remaining).is_some() {
+                if rows.is_empty() {
+                    // Never issue a cursor that points back to the same oversized row.
+                    let mut pointer = fields(
+                        item,
+                        &["session_id", "preference_id", "reference_id", "status"],
+                    );
+                    pointer["partial"] = json!(true);
+                    if name == "taste_list" {
+                        pointer["scope_partial"] = json!(true);
+                    }
+                    check(
+                        append_if_fits(rows, pointer, &mut remaining).is_none(),
+                        "Record identifier exceeds the list budget",
+                    )?;
+                }
                 break;
             }
         }

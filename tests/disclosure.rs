@@ -242,6 +242,8 @@ fn tiny_budget_keeps_an_addressable_rule_even_with_heavy_escaping() {
     let item = &small["preferences"][0];
     assert_eq!(item["partial"], true);
     assert_eq!(item["preference_id"], proposed["preference_id"]);
+    assert_eq!(item["has_exceptions"], true);
+    assert!(item.get("check_overlap").is_none());
     assert_eq!(open(&mut p, &item["preference_id"], "rule")["value"], rule);
     let bad = request(
         &mut p,
@@ -365,4 +367,408 @@ fn compact_cli_does_not_print_base64_or_grant_extra_permissions() {
     .status
     .success());
     assert_eq!(db.stats().unwrap()["sessions"], 1);
+}
+
+fn confirmed(db: &Store, p: &mut Protocol, args: Value) -> Value {
+    let proposed = action(p, "taste_learn", args);
+    db.call(
+        "taste_confirm",
+        json!({"preference_id":proposed["preference_id"]}),
+        &Access {
+            owner: true,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn compact_pointers_preserve_query_warnings_at_the_byte_boundary() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let scope = json!({"project":"样稿室","artifact_type":"poster","audience":"销售负责人","channel":"企业微信"});
+    for (title, text) in [
+        ("只用问句", "围绕现场记录组织例子。"),
+        ("只用陈述句", "🧭\"内容\\\n\u{0001}"),
+    ] {
+        let mut rule = scope.clone();
+        rule["aspect"] = json!("页标题");
+        rule["rule"] = json!(format!("{title}{}", text.repeat(18)));
+        rule["exceptions"] = json!("引用时保留原文");
+        rule["reason"] = json!("测试同层规则");
+        confirmed(&db, &mut p, rule);
+    }
+
+    let mut q = scope;
+    let mut saw_bare_pointer = false;
+    for budget in 512..=compact::MAX {
+        q["byte_budget"] = json!(budget);
+        let page = payload(&request(&mut p, "taste_recall", q.clone()));
+        assert!(page.to_string().len() <= budget);
+        let items = page["preferences"].as_array().unwrap();
+        assert!(!items.is_empty());
+        if budget == 512 {
+            assert_eq!(page["truncated"], true);
+            assert_eq!(items.len(), 2);
+        }
+        if budget >= 1536 {
+            assert_eq!(items.len(), 2);
+        }
+        for item in items {
+            saw_bare_pointer |= item.get("aspect").is_none();
+            assert!(item["preference_id"].is_string());
+            assert_eq!(item["partial"], true);
+            assert_eq!(item["check_overlap"], true, "{page}");
+            assert_eq!(item["has_exceptions"], true, "{page}");
+            assert_eq!(item["polarity"], "prefer");
+            if budget == 512 {
+                assert_eq!(
+                    open(&mut p, &item["preference_id"], "exceptions")["value"],
+                    "引用时保留原文"
+                );
+            }
+        }
+    }
+    assert!(
+        saw_bare_pointer,
+        "exercise the tightest fallback without a label"
+    );
+    q["byte_budget"] = json!(512);
+    q["limit"] = json!(1);
+    let first = payload(&request(&mut p, "taste_recall", q.clone()));
+    assert_eq!(first["preferences"][0]["check_overlap"], true);
+    q["if_unchanged"] = first["etag"].clone();
+    assert_eq!(
+        payload(&request(&mut p, "taste_recall", q.clone()))["unchanged"],
+        true
+    );
+    q["skip_aspects"] = json!(["页标题"]);
+    let other = payload(&request(&mut p, "taste_recall", q));
+    assert_eq!(other["preferences"], json!([]));
+    assert_ne!(other["etag"], first["etag"]);
+}
+
+#[test]
+fn compact_list_distinguishes_scopes_without_broadening_recall() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    for (project, audience, channel, rule) in [
+        ("studio", "销售负责人", "企业微信", "使用问句"),
+        ("studio", "订阅读者", "邮件", "使用陈述句"),
+        ("", "", "", "通用签名"),
+        ("elsewhere", "", "", "其他项目"),
+    ] {
+        confirmed(
+            &db,
+            &mut p,
+            json!({"project":project,"artifact_type":"poster","aspect":"签名","rule":rule,"reason":"按受众区分","audience":audience,"channel":channel}),
+        );
+    }
+    let pending = action(
+        &mut p,
+        "taste_learn",
+        json!({"project":"studio","artifact_type":"poster","aspect":"签名","rule":"不使用签名","reason":"尚未确认"}),
+    );
+    let list = action(
+        &mut p,
+        "taste_list",
+        json!({"project":"studio","state":"confirmed"}),
+    );
+    let entries = list["items"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    for row in entries {
+        let full = open(&mut p, &row["preference_id"], "detail");
+        for key in ["project", "artifact_type", "audience", "channel", "status"] {
+            assert_eq!(row[key], full[key], "{row}");
+        }
+        assert_ne!(row["preference_id"], pending["preference_id"]);
+    }
+    let personal = action(
+        &mut p,
+        "taste_list",
+        json!({"project":"","state":"confirmed"}),
+    );
+    assert_eq!(personal["items"].as_array().unwrap().len(), 1);
+    assert_eq!(personal["items"][0]["project"], "");
+    for (audience, channel, expected) in [
+        ("销售负责人", "企业微信", "使用问句"),
+        ("订阅读者", "邮件", "使用陈述句"),
+        ("销售负责人", "邮件", "通用签名"),
+        ("某销售负责人", "企业微信", "通用签名"),
+        ("", "企业微信", "通用签名"),
+        ("销售负责人", "", "通用签名"),
+        ("", "", "通用签名"),
+    ] {
+        let page = payload(&request(
+            &mut p,
+            "taste_recall",
+            json!({"project":"studio","artifact_type":"poster","audience":audience,"channel":channel}),
+        ));
+        let rows = page["preferences"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["rule"], expected);
+        assert!(rows[0].get("check_overlap").is_none());
+        assert!(rows[0].get("has_exceptions").is_none());
+    }
+    let miss = payload(&request(
+        &mut p,
+        "taste_recall",
+        json!({"project":"studio","artifact_type":"海报","audience":"销售负责人","channel":"企业微信"}),
+    ));
+    assert_eq!(miss["preferences"], json!([]));
+}
+
+fn action_error(p: &mut Protocol, op: &str, args: Value, code: &str) -> String {
+    let response = request(p, "taste_action", json!({"op":op,"args":args}));
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    let text = response["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.len() <= compact::MAX);
+    let body: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(body["error"]["code"], code);
+    body["error"]["message"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn argument_errors_point_to_the_operation_field_and_type_before_writing() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let before = db.stats().unwrap();
+    for (op, args, field, kind) in [
+        (
+            "session_manage",
+            json!({"action":"create","project":"p","artifact_type":"email","title":"x","goal":"send","constraints":["short"]}),
+            "constraints",
+            "string",
+        ),
+        (
+            "taste_learn",
+            json!({"project":"p","artifact_type":"email","aspect":"title","rule":"Short","reason":"scan","exceptions":["quotes"]}),
+            "exceptions",
+            "string",
+        ),
+        (
+            "candidate_submit",
+            json!({"session_id":"unknown","title":"a","artifact":{"text":"a"}}),
+            "round",
+            "integer",
+        ),
+        (
+            "review_request",
+            json!({"session_id":"unknown","round":0}),
+            "round",
+            "integer",
+        ),
+        (
+            "candidate_submit",
+            json!({"session_id":"unknown","round":"1","title":"b","artifact":{"text":"b"}}),
+            "round",
+            "integer",
+        ),
+        (
+            "review_request",
+            json!({"session_id":"unknown"}),
+            "round",
+            "integer",
+        ),
+    ] {
+        let message = action_error(&mut p, op, args.clone(), "invalid_input");
+        let direct = db.call(op, args, &Access::default()).unwrap_err();
+        assert_eq!(direct.code(), "invalid_input");
+        assert_eq!(message, direct.to_string());
+        let usage = compact::help(op)["args"].as_str().unwrap().to_owned();
+        assert!(
+            message.contains(op) && message.contains(field) && message.contains(kind),
+            "{message}"
+        );
+        assert!(usage.contains(field) && usage.contains(kind), "{usage}");
+    }
+    assert_eq!(db.stats().unwrap(), before);
+}
+
+#[test]
+fn submission_reports_the_transaction_revision_and_keeps_the_freeze_guard() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut a = client(&db);
+    let mut b = client(&db);
+    let s = action(
+        &mut a,
+        "session_manage",
+        json!({"action":"create","project":"studio","artifact_type":"poster","title":"test","goal":"choose","constraints":"one line"}),
+    );
+    let id = &s["session_id"];
+    let submit =
+        |text: &str| json!({"session_id":id,"round":1,"title":text,"artifact":{"text":text}});
+    let first = action(&mut a, "candidate_submit", submit("one"));
+    assert_eq!(first["revision"], 2);
+    assert_eq!(first, action(&mut b, "candidate_submit", submit("one")));
+    let second = action(&mut b, "candidate_submit", submit("two"));
+    assert_eq!(second["revision"], 3);
+    let latest = open(&mut a, id, "summary");
+    assert_eq!(second["revision"], latest["revision"]);
+    assert_eq!(latest["candidates"].as_array().unwrap().len(), 2);
+    let freeze = |revision: &Value| json!({"session_id":id,"round":1,"revision":revision});
+    for prior in [&s["revision"], &first["revision"]] {
+        action_error(&mut a, "review_request", freeze(prior), "conflict");
+    }
+    assert_eq!(db.stats().unwrap()["pending"], 0);
+    let review = action(&mut b, "review_request", freeze(&second["revision"]));
+    assert_eq!(review["status"], "pending");
+    assert_eq!(
+        review,
+        action(&mut a, "review_request", freeze(&second["revision"]))
+    );
+    action_error(&mut a, "candidate_submit", submit("late"), "conflict");
+    assert_eq!(open(&mut a, id, "summary")["revision"], 4);
+}
+
+#[test]
+fn reading_annotations_never_requires_a_write() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let r = action(
+        &mut p,
+        "reference_manage",
+        json!({"action":"add","project":"studio","artifact_type":"poster","title":"sample","artifact":{"text":"original"}}),
+    );
+    let id = &r["reference_id"];
+    action(
+        &mut p,
+        "reference_manage",
+        json!({"action":"annotate","reference_id":id,"mark":{"aspect":"layout","note":"private note"}}),
+    );
+    let get = json!({"action":"get","reference_id":id});
+    let head = action(&mut p, "reference_manage", get.clone());
+    assert_eq!(head["annotation_count"], 1);
+    assert!(!head.to_string().contains("private note"));
+    for hint in ["taste_open", "annotations", "preview"] {
+        assert!(head.to_string().contains(hint), "{head}");
+        assert!(compact::help("reference_manage").to_string().contains(hint));
+    }
+    for (action, hint) in [
+        ("list", "search"),
+        ("annotate", "annotations"),
+        ("preview", "preview"),
+    ] {
+        let msg = action_error(
+            &mut p,
+            "reference_manage",
+            json!({"action":action,"reference_id":id}),
+            "invalid_input",
+        );
+        assert!(msg.contains(hint), "{msg}");
+        if action == "annotate" {
+            assert!(msg.contains("mark") && msg.contains("taste_open"));
+        }
+    }
+    action_error(
+        &mut p,
+        "reference_manage",
+        json!({"action":"get","reference_id":id,"mark":{}}),
+        "invalid_input",
+    );
+    let notes = open(&mut p, id, "annotations");
+    assert_eq!(notes["value"][0]["mark"]["note"], "private note");
+    assert_eq!(open(&mut p, id, "preview")["value"], "original");
+    assert_eq!(head, action(&mut p, "reference_manage", get.clone()));
+    let full = db
+        .call("reference_manage", get, &Access::default())
+        .unwrap();
+    assert_eq!(full["annotations"], notes["value"]);
+}
+
+#[test]
+fn filter_changes_can_clear_an_overlap_for_the_same_pointer() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let mut audience_only = Value::Null;
+    for (audience, channel) in [("readers", ""), ("", "mail")] {
+        let record = confirmed(
+            &db,
+            &mut p,
+            json!({"project":"p","artifact_type":"email",
+            "audience":audience,"channel":channel,"aspect":"tone","polarity":"avoid",
+            "rule":"\u{0001}".repeat(120),"reason":"sample"}),
+        );
+        if channel.is_empty() {
+            audience_only = record["preference_id"].clone();
+        }
+    }
+    let mut query = json!({"project":"p","artifact_type":"email","audience":"readers","channel":"mail","limit":1,"byte_budget":512});
+    let both = payload(&request(&mut p, "taste_recall", query.clone()));
+    let item = &both["preferences"][0];
+    assert_eq!(item["check_overlap"], true);
+    assert_eq!(item["polarity"], "avoid");
+    assert!(item.get("has_exceptions").is_none());
+    // Whichever rule ranked first, change only the other rule's matching condition.
+    let key = if item["preference_id"] == audience_only {
+        "channel"
+    } else {
+        "audience"
+    };
+    query[key] = json!("other");
+    query["if_unchanged"] = both["etag"].clone();
+    let one = payload(&request(&mut p, "taste_recall", query));
+    assert_eq!(
+        one["preferences"][0]["preference_id"],
+        item["preference_id"]
+    );
+    assert_eq!(one["preferences"][0]["partial"], true);
+    assert!(one["preferences"][0].get("check_overlap").is_none());
+    assert_ne!(one["etag"], both["etag"]);
+}
+
+#[test]
+fn shortened_scope_keys_are_marked_and_lists_always_advance() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let key = "🧭".repeat(96);
+    let mut ids = std::collections::HashSet::new();
+    for i in 0..6 {
+        let pref = confirmed(
+            &db,
+            &mut p,
+            json!({"project":key,"artifact_type":key,"aspect":key,
+            "audience":format!("{}{i}","🔎".repeat(95)),"channel":key,"rule":"\u{0001}".repeat(96),
+            "reason":"test","exceptions":"when quoted"}),
+        );
+        ids.insert(pref["preference_id"].clone());
+    }
+    let mut offset = 0;
+    loop {
+        let page = action(
+            &mut p,
+            "taste_list",
+            json!({"project":key,"state":"confirmed","limit":6,"offset":offset}),
+        );
+        let rows = page["items"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        for item in rows {
+            let id = &item["preference_id"];
+            assert!(ids.remove(id));
+            assert_eq!(item["partial"], true);
+            assert_eq!(item["scope_partial"], true);
+            assert_eq!(open(&mut p, id, "channel")["value"], key);
+            assert_eq!(
+                open(&mut p, id, "audience")["value"]
+                    .as_str()
+                    .unwrap()
+                    .chars()
+                    .count(),
+                96
+            );
+        }
+        let Some(next) = page["next_offset"].as_u64() else {
+            break;
+        };
+        assert_eq!(next, offset + rows.len() as u64);
+        offset = next;
+    }
+    assert!(ids.is_empty());
 }

@@ -1,4 +1,4 @@
 interface:
   display_name: "TasteQuay"
-  short_description: "Compare drafts in chat and recall design choices"
-  default_prompt: "Use $tastequay to show me distinct alternatives and remember only the preferences I confirm."
+  short_description: "Recall creative preferences and compare drafts"
+  default_prompt: "Use $tastequay to draft one announcement using my confirmed preferences for this project."

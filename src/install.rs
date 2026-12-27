@@ -219,7 +219,9 @@ pub fn register(root: &Path, host: &str, install: bool) -> Result<Value> {
             ],
         )?;
         out["installed"] = json!(host);
-        out["next"] = json!("Start a new agent session and ask TasteQuay to compare drafts.");
+        out["next"] = json!(
+            "Start a new agent session and ask TasteQuay to recall preferences for your project."
+        );
         Ok(out)
     } else {
         if existing.is_some() {

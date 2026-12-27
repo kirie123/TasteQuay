@@ -168,6 +168,7 @@ pub fn sessions(c: &Connection, cmd: Sessions, access: &Access) -> Result<Value>
 #[serde(deny_unknown_fields)]
 pub struct Candidate {
     pub session_id: String,
+    #[schemars(range(min = 1))]
     pub round: u32,
     pub title: String,
     pub artifact: Artifact,
@@ -211,11 +212,13 @@ pub fn submit(c: &mut Connection, access: &Access, a: Candidate) -> Result<Value
             |r| r.get(0),
         )
         .optional()?;
-    if let Some(old) = existing {
+    if let Some(mut old) = existing {
         if old["title"] == a.title
             && old["design_intent"] == a.design_intent
             && old["lineage"] == lineage
         {
+            // A retry observes the current session without advancing its version.
+            old["revision"] = s["revision"].clone();
             return Ok(old);
         }
         return Err(conflict("This artifact is already in the round"));
@@ -267,16 +270,13 @@ pub fn submit(c: &mut Connection, access: &Access, a: Candidate) -> Result<Value
     asset.insert(&tx)?;
     tx.execute("INSERT INTO candidates(id,session_id,round,asset_id,title,intent,lineage,created) VALUES(?,?,?,?,?,?,?,?)",
         params![cid,sid,a.round,asset.id,a.title,a.design_intent,lineage.to_string(),time])?;
-    tx.execute(
-        "UPDATE sessions SET updated=?,revision=revision+1 WHERE id=?",
+    let revision: u64 = tx.query_row(
+        "UPDATE sessions SET updated=?,revision=revision+1 WHERE id=? RETURNING revision",
         params![time, sid],
+        |row| row.get(0),
     )?;
-    let result = one(
-        &tx,
-        &format!("{CANDIDATE} WHERE k.id=?"),
-        [cid],
-        "candidate",
-    )?;
+    let mut result = candidate(&tx, &cid)?;
+    result["revision"] = json!(revision);
     tx.commit()?;
     Ok(result)
 }
@@ -332,6 +332,7 @@ impl Mark {
 #[serde(deny_unknown_fields)]
 pub struct Request {
     pub session_id: String,
+    #[schemars(range(min = 1))]
     pub round: u32,
     /// Optional compare-and-swap guard against a late submission.
     pub revision: Option<u64>,

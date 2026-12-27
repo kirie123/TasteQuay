@@ -67,13 +67,18 @@ async function main(){
     const info=await a.call("session_manage",{action:"info"});
     assert.equal(info.max_file_bytes,24*1024*1024);
     const session=await a.call("session_manage",{action:"create",...brief,title:"A/B/C",goal:"Show the next step"});
-    const send={session_id:session.session_id,round:1};
+    const send={session_id:session.session_id,round:session.round};
+    let revision=session.revision;
     for(let i=0;i<3;i++){
       const file="poster-"+i+".png";
       copyFileSync(path.resolve("examples",file),path.join(plugin.import_root,file));
-      await a.call("candidate_submit",{...send,title:"hidden-"+i,artifact:{path:file}});
+      const receipt=await a.call("candidate_submit",{...send,title:"hidden-"+i,artifact:{path:file}});
+      assert.equal(receipt.revision,revision+1);
+      revision=receipt.revision;
     }
-    const r=await a.call("review_request",{...send});
+    const stale=await b.call("review_request",{...send,revision:session.revision},false);
+    assert.equal(stale.error.code,"conflict");
+    const r=await a.call("review_request",{...send,revision});
     const review={review_id:r.review_id};
     const board=compact?await b.call("taste_open",{id:r.review_id,part:"preview"}):
       await b.call("review_get",{...review,preview:true});
@@ -94,30 +99,40 @@ async function main(){
       await b.call("reference_manage",{action:"preview",asset_id:ref.asset_id});
     assert.equal(preview.image.mimeType,"image/jpeg");
     await b.call("reference_manage",{action:"annotate",reference_id:ref.reference_id,mark:{aspect:"header",note:"large",region:[0,0,1,0.25]}});
+    const readRef=await a.call("reference_manage",{action:"get",reference_id:ref.reference_id});
+    assert.equal(readRef.annotation_count,1);
+    if(compact)assert.equal(readRef.annotations,undefined);
+    const notes=compact?(await a.call("taste_open",{id:ref.reference_id,part:"annotations"})).value:readRef.annotations;
+    assert.equal(notes[0].mark.note,"large");
     await a.call("review_record",{...review,decision:"revise",user_reply:"Retain A's header and B's layout",base_candidate:board.labels.B,
       preserve:[{candidate_id:board.labels.A,mark:{aspect:"header",note:"readable"}}]});
     assert.equal((await b.call("session_manage",{action:"get",session_id:send.session_id})).round,2);
-    const p=await b.call("taste_learn",{...brief,...review,aspect:"header",rule:"one large line",reason:"readable"});
+    const scope={...brief,audience:"editors",channel:"email"};
+    const p=await b.call("taste_learn",{...scope,...review,aspect:"header",rule:"one large line",reason:"readable"});
     const key={preference_id:p.preference_id};
     assert.equal((await b.call("taste_confirm",key,false)).error.code,"forbidden");
     assert.equal((await a.call("taste_confirm",key,false)).error.code,"forbidden");
-    assert.equal((await b.call("taste_recall",brief)).preferences.length,0);
+    assert.equal((await b.call("taste_recall",scope)).preferences.length,0);
     yes=true;
     await a.call("taste_confirm",key);
-    const recalled=await b.call("taste_recall",{...brief,task:"header"});
+    assert.equal((await b.call("taste_recall",{...scope,channel:"print"})).preferences.length,0);
+    const recalled=await b.call("taste_recall",{...scope,task:"header"});
     assert.equal(recalled.preferences[0].rule,"one large line");
     if(compact){
       assert(!recalled.preferences[0].reason);
-      const same=await b.call("taste_recall",{...brief,task:"header",if_unchanged:recalled.etag});
+      const same=await b.call("taste_recall",{...scope,task:"header",if_unchanged:recalled.etag});
       assert.equal(same.unchanged,true);
       const reason=await b.call("taste_open",{id:p.preference_id,part:"reason"});
       assert.equal(reason.value,"readable");
       const last=await b.call("taste_open",{id:send.session_id,part:"previous_result"});
       assert.equal(last.preserve[0].candidate_id,board.labels.A);
     }
-    assert.equal((await a.call("taste_list",{state:"confirmed"})).items.length,1);
+    const list=await a.call("taste_list",{project:scope.project,state:"confirmed"});
+    assert.equal(list.items.length,1);
+    assert.equal(list.items[0].audience,scope.audience);
+    assert.equal(list.items[0].channel,scope.channel);
     await a.call("taste_forget",key);
-    assert.equal((await b.call("taste_recall",brief)).preferences.length,0);
+    assert.equal((await b.call("taste_recall",scope)).preferences.length,0);
     assert.equal(promptCount,3);
     assert.deepEqual([...used].sort(),[...a.schemas.keys()].sort());
     assert.equal(run("doctor","--deep").hashes_checked,3);

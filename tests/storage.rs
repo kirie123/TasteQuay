@@ -152,9 +152,22 @@ fn installer_is_offline_idempotent_and_does_not_replace_unmanaged_paths() {
     let file = repo.join("plugins/tastequay/.mcp.json");
     let cfg: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
     assert_eq!(cfg["mcpServers"]["tastequay"]["command"], p["executable"]);
-    assert!(repo
-        .join("plugins/tastequay/skills/tastequay/SKILL.md")
-        .exists());
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugins/tastequay");
+    let packaged = repo.join("plugins/tastequay");
+    for name in [
+        "skills/tastequay/SKILL.md",
+        "skills/tastequay/references/workflow.md",
+        "skills/tastequay/agents/openai.yaml",
+        ".codex-plugin/plugin.json",
+        ".claude-plugin/plugin.json",
+    ] {
+        let data = fs::read(packaged.join(name)).unwrap();
+        assert_eq!(data, fs::read(source.join(name)).unwrap(), "{name}");
+        if name.ends_with("plugin.json") {
+            let manifest: Value = serde_json::from_slice(&data).unwrap();
+            assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
+        }
+    }
     fs::write(repo.join(".tastequay-managed"), "other").unwrap();
     assert!(!package(&home).status.success());
 }

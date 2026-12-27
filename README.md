@@ -39,7 +39,11 @@ Open a **new session**. The installer registers `tastequay@tastequay-local` with
 
 ## Try it in chat
 
-You can also try a writing review without an image model.
+For a finished piece, ask for exactly what you need. The Skill uses read-only lookup by default. Asking for three interview questions produces three questions in one answer.
+
+> Use TasteQuay to write three interview questions for the workshop podcast. Follow the preferences I approved for project workshop.
+
+For a comparison, ask to choose between drafts. You can try a writing review without an image model.
 
 > Use TasteQuay to give me three different subject lines for a workshop on incomplete quote requests. Save them under project workshop. Show me A, B and C, then wait.
 

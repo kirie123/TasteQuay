@@ -37,6 +37,8 @@ cargo install --git https://github.com/kirie123/TasteQuay --locked
 
 ## 试一次比稿
 
+普通创作默认只读。比如“用 TasteQuay 按 workshop 项目的习惯给播客写三道采访题”，会直接交付三道题。想比较同一件作品的不同方案时，明确说要选稿。
+
 > 用 TasteQuay 帮我给「询价整理工作坊」写三版邀请标题，项目名用 workshop。分别突出客户问题、现场演示和交付物。按 A/B/C 展示，等我选。
 
 > 以 B 为底稿，把 A 里那句提问放到最前面。删掉“效率翻倍”，再给我两版。

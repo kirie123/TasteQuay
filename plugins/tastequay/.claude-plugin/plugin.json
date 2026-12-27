@@ -1,7 +1,7 @@
 {
   "name": "tastequay",
-  "version": "0.1.0",
-  "description": "Compare real drafts in chat and carry confirmed preferences across sessions.",
+  "version": "0.1.1",
+  "description": "Recall approved preferences for creative work and compare drafts on request.",
   "author": {
     "name": "kirie123"
   },

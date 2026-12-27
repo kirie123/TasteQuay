@@ -1,6 +1,6 @@
 # TasteQuay
 
-Compare real drafts inside your coding agent. Ask for alternatives, keep specific elements across candidates and continue in a new session. Only approved preferences affect future briefs. The plugin includes a skill and a local stdio MCP service. It needs no service account or listening port.
+Use confirmed preferences for project writing and design inside your coding agent. Ordinary briefs and history lookups stay read-only. Ask explicitly to compare drafts, keep elements across candidates or continue an existing review. Only approved preferences affect future briefs. The plugin includes a skill and a local stdio MCP service. It needs no service account or listening port.
 
 From a compiled TasteQuay executable run `tastequay install codex` or `tastequay install claude`, then start a fresh session. This installs the private local marketplace with absolute paths. If installing directly from a source marketplace instead, place the matching executable on PATH first. Choose just one installation method.
 

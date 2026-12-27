@@ -1,4 +1,4 @@
-use crate::{invalid, knowledge as k, sessions as s, Error, Result, Store};
+use crate::{check, invalid, knowledge as k, sessions as s, Error, Result, Store};
 use rusqlite::TransactionBehavior;
 use schemars::{gen::SchemaSettings, JsonSchema};
 use serde::{de::DeserializeOwned, Deserialize};
@@ -25,6 +25,28 @@ impl Access {
 fn parse<T: DeserializeOwned>(v: Value) -> Result<T> {
     serde_json::from_value(v).map_err(Into::into)
 }
+// Serde's type errors for nested action arguments can omit the field name.
+// Keep these common mistakes actionable for both compact and direct callers.
+fn validate_arguments(name: &str, args: &Value) -> Result<()> {
+    match name {
+        "session_manage" if args["action"] == "create" => check(
+            args.get("constraints").is_none_or(Value::is_string),
+            "session_manage.create.constraints must be a string. Combine constraints in one text field.",
+        ),
+        "taste_learn" => check(
+            args.get("exceptions").is_none_or(Value::is_string),
+            "taste_learn.exceptions must be a string. Combine exceptions in one text field.",
+        ),
+        "candidate_submit" | "review_request" => {
+            if !args["round"].as_u64().is_some_and(|n| (1..=u64::from(u32::MAX)).contains(&n)) {
+                return Err(invalid(format!("{name}.round is required and must be a positive integer. Read the current session round.")));
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Sid {
@@ -112,9 +134,9 @@ pub fn catalog(owner: bool) -> Value {
         false,
         true
     );
-    tool!("reference_manage",k::Reference,"Add, search, get, annotate, preview or remove references. Preview takes asset_id for either a reference or candidate. Removal requires delete capability.",false,true);
-    tool!("session_manage",s::Sessions,"Create a brief, get a session and round (including prior feedback), or list sessions. Use info for import_root, executable and home.",false,false);
-    tool!("candidate_submit",s::Candidate,"Submit an immutable comparison artifact. Use parents for revisions. Only configured import roots allow relative paths.",false,false);
+    tool!("reference_manage",k::Reference,"Read with search (project), get (reference_id, includes annotations) or preview (asset_id). Writes include add, annotate (requires mark with aspect and note) and remove (requires delete capability).",false,true);
+    tool!("session_manage",s::Sessions,"List sessions by project or get a session with prior feedback. Create only for requested comparisons. Use info for import_root, executable and home.",false,false);
+    tool!("candidate_submit",s::Candidate,"Submit an immutable candidate for the requested review. Returns the current session revision. Use parents for revisions. Paths must be under the import root.",false,false);
     tool!("review_request",s::Request,"Freeze this round's order. Use review_get with preview=true. Show labeled drafts in chat and wait for the user's reply.",false,false);
     tool!(
         "review_get",
@@ -127,7 +149,7 @@ pub fn catalog(owner: bool) -> Value {
     tool!(
         "taste_list",
         k::Rules,
-        "Browse proposed and confirmed preferences.",
+        "Locate preferences by project. Only apply confirmed matches from taste_recall with the original scope.",
         true,
         false
     );
@@ -153,6 +175,7 @@ impl Store {
         args: Value,
         access: &Access,
     ) -> Result<Value> {
+        validate_arguments(name, &args)?;
         // Keep read snapshots consistent across multi-statement views. Slow image
         // preparation happens outside transactions in the two import handlers.
         match name {

@@ -465,3 +465,51 @@ fn backup_will_not_collide_with_a_live_database_sidecar() {
         assert_eq!(fs::read(sidecar).unwrap(), b"other");
     }
 }
+
+#[test]
+fn concurrent_submissions_return_distinct_committed_revisions() {
+    let lab = Lab::new();
+    let id = lab.session();
+    let gate = Arc::new(Barrier::new(8));
+    let jobs = (0..8).map(|i| {
+        let db = lab.1.clone();
+        let gate = gate.clone();
+        let args = json!({"session_id":id,"round":1,"title":"draft","artifact":{"text":format!("draft {i}")}});
+        thread::spawn(move || {
+            gate.wait();
+            db.call("candidate_submit",args,&Access::default()).unwrap()
+        })
+    }).collect::<Vec<_>>();
+    let receipts = jobs
+        .into_iter()
+        .map(|j| j.join().unwrap())
+        .collect::<Vec<_>>();
+    let mut versions = receipts
+        .iter()
+        .map(|r| r["revision"].as_u64().unwrap())
+        .collect::<Vec<_>>();
+    versions.sort_unstable();
+    assert_eq!(versions, (2..=9).collect::<Vec<_>>());
+    let latest = lab.call("session_manage", json!({"action":"get","session_id":id}));
+    assert_eq!(latest["revision"], 9);
+    assert_eq!(latest["candidates"].as_array().unwrap().len(), 8);
+    let repeated = lab.call(
+        "candidate_submit",
+        json!({"session_id":id,"round":1,"title":"draft","artifact":{"text":"draft 0"}}),
+    );
+    assert_eq!(repeated["candidate_id"], receipts[0]["candidate_id"]);
+    assert_eq!(repeated["revision"], 9);
+    let stale = lab
+        .try_call(
+            "review_request",
+            json!({"session_id":id,"round":1,"revision":8}),
+        )
+        .unwrap_err();
+    assert_eq!(stale.code(), "conflict");
+    let frozen = lab.call(
+        "review_request",
+        json!({"session_id":id,"round":1,"revision":9}),
+    );
+    assert_eq!(frozen["labels"].as_object().unwrap().len(), 8);
+    lab.1.doctor(true).unwrap();
+}

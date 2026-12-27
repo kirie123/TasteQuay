@@ -29,7 +29,7 @@ Open a new session. The plugin is named `tastequay@tastequay-local`. A single ex
 
 ## Try a review
 
-Start with text so you can test the whole process without an image model.
+The Skill treats ordinary briefs, edits and history requests as read-only. Ask for a comparison when you want a review. Start with text so you can test the whole process without an image model.
 
 **1. Ask for alternatives.**
 
@@ -75,6 +75,10 @@ This minimal setup disables file imports. The plugin installer configures a dedi
 | `taste_recall` | Up to four relevant preference and reference summaries by default, within 1,536 UTF-8 bytes |
 | `taste_open` | One record, a requested field or a page of text. Images require an explicit preview request |
 | `taste_action` | One operation's instructions when called with just `op`. Add `args` to run it |
+
+Keep the project, audience and channel as separate values. Use `taste_list` with the exact project to find a saved type name, then repeat `taste_recall` with that type and the original filters. A list can include rules for other audiences. If recall shows `partial`, `check_overlap` or `has_exceptions`, inspect the relevant records before applying them.
+
+For reference annotations, use `taste_open` with the reference ID and `part=annotations`. Use `part=preview` for media. The `annotate` action writes a new note.
 
 Progressive disclosure keeps the default text result of each call within 2,048 UTF-8 bytes. This limit excludes images, tool schemas, prompts and the rest of the conversation. To try a read from the CLI, pipe a small JSON request into the same compact interface.
 
