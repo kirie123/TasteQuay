@@ -6,32 +6,19 @@
 
 **Compare drafts in chat. Remember why you chose one.**
 
-TasteQuay is a local-first MCP server and Agent Skill for **Codex** and **Claude Code**. It keeps the drafts you reviewed, the parts you picked, and the design and writing preferences you approve. Start a review in one agent and continue it in the other using the same local library.
+TasteQuay is a local-first MCP server and Agent Skill for **Codex** and **Claude Code**. Start a review in one agent, pick it up in the other, and reuse the design and writing preferences you approve.
+
+![TasteQuay compares three workshop posters side by side. A shows envelopes against an orange circle, B flags two missing fields on a quote request, and C turns three messages into one brief.](docs/comparison-en.jpg)
+
+*Exported by TasteQuay* · [A — Inbox](examples/en/inbox.jpg) · [B — Quote request](examples/en/quote-request.jpg) · [C — Summary](examples/en/summary.jpg)
 
 ## One review, two kinds of feedback
 
-Ask your agent to write three subject lines for a workshop about quoting jobs.
+> Keep B’s quote form, but use A’s orange and cream palette. For future workshop posters, open with a question our customers ask. That helps them recognize the problem at a glance.
 
-| Draft | Subject line |
-| :---: | --- |
-| **A** | Bring a real quote request to Friday’s workshop |
-| **B** | Can you quote a job without a delivery date? |
-| **C** | Before you quote, check the model, quantity and delivery date |
+**This revision** combines elements from A and B. Each letter stays attached to the draft you saw, even if you switch agents.
 
-> Keep B’s question and turn C’s checklist into the opening sentence. For future workshop emails, start with a problem the reader recognizes. That helps people decide whether to attend.
-
-**This revision** uses the question from B and the checklist from C. Each letter stays attached to the draft you saw, even if you switch agents.
-
-**Future emails** can reuse the problem-first opening once you confirm that preference. You can scope it to a project, audience, channel or type of work. Picking B alone never creates a rule.
-
-<details>
-<summary><strong>See a real A/B/C poster comparison</strong></summary>
-
-![TasteQuay poster review. A shows an overflowing inbox, B highlights missing fields in a quote request, and C summarizes three messages on one page.](docs/comparison.jpg)
-
-This sheet was exported from the [three bundled posters](examples) with Chinese copy. Blind review shuffles the order once per round. You can select one design, combine parts, or reject the entire round.
-
-</details>
+**Future posters** can open with a customer question once you confirm that preference. The orange palette stays with this draft. You can scope a preference to a project, audience, channel or type of work.
 
 ## Install
 
@@ -52,9 +39,21 @@ Open a **new session**. The installer registers `tastequay@tastequay-local` with
 
 ## Try it in chat
 
+You can also try a writing review without an image model.
+
 > Use TasteQuay to give me three different subject lines for a workshop on incomplete quote requests. Save them under project workshop. Show me A, B and C, then wait.
 
-After you give feedback, open a new session in either host.
+Here is one possible set of subject lines and a revision request.
+
+| Draft | Subject line |
+| :---: | --- |
+| **A** | Bring a sample quote request to Friday’s workshop |
+| **B** | Can you quote a job without a delivery date? |
+| **C** | Before you quote, check the model, quantity and delivery date |
+
+> Keep B’s question and turn C’s checklist into the opening sentence.
+
+After giving feedback, open a new session in either host using the same local library.
 
 > Use TasteQuay to resume the last workshop review. Show me what I wanted to keep and which preferences I confirmed.
 
@@ -74,7 +73,7 @@ In compact mode each JSON text result is capped at 2,048 UTF-8 bytes. Agents can
 
 ## Export a sample comparison
 
-This PowerShell example uses the built-in posters and a new temporary library. It leaves your main library untouched. If you have a standalone executable, replace `tastequay` with `.\tastequay.exe`.
+This PowerShell example exports the [built-in Chinese poster set](docs/comparison.jpg) into a new temporary library. Your main library stays untouched. If you have a standalone executable, replace `tastequay` with `.\tastequay.exe`.
 
 ```powershell
 $demo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())

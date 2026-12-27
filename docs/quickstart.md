@@ -6,9 +6,9 @@
 
 > Use the form from B with the colors from A. For future posters in this project, open with a question the customer actually asks.
 
-![Three poster drafts compared in TasteQuay. A shows a stack of envelopes, B highlights missing fields on a quote request, and C turns three messages into a one-page summary.](comparison.jpg)
+![Three poster drafts compared in TasteQuay. A shows a stack of envelopes, B highlights missing fields on a quote request, and C turns three messages into a one-page summary.](comparison-en.jpg)
 
-The first sentence revises this poster. The second proposes a project preference. You can approve that rule without making orange the default for every poster. The image above is an actual export from the [bundled examples](../examples).
+The first sentence revises this poster. The second proposes a project preference. You can approve that rule without making orange the default for every poster. TasteQuay exported this sheet from three English drafts. To try it yourself, save [A](../examples/en/inbox.jpg), [B](../examples/en/quote-request.jpg) and [C](../examples/en/summary.jpg) and ask your agent to compare them in that order.
 
 ## Install
 
