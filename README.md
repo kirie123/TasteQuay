@@ -1,37 +1,39 @@
 # TasteQuay
 
-**让 Agent 记住你为什么选这一稿。**
+**让 Codex 和 Claude Code 记住你为什么选这一稿。**
 
-Compare real drafts in chat and reuse the preferences you confirm across coding agents.
+TasteQuay is a local-first MCP server and Agent Skill for comparing drafts in chat and sharing approved design and writing preferences across sessions.
 
-用 Codex 做了三张海报。你选中 B 的标题，想保留 A 的配色，又不想让下一次招聘海报也跟着变橙。TasteQuay 把**这轮改稿**和**以后沿用的偏好**分别保存。换个会话，甚至换到 Claude Code，仍能找到原稿、选中了哪些部分、判断的理由和适用范围。
+[English quickstart](docs/quickstart.md) · [安装](#安装) · [试一次比稿](#试一次比稿) · [MCP 接口](docs/protocol.md) · [测试记录](docs/verification.md)
 
-一个可执行文件内置 Skill、stdio MCP 服务和本地数据库。创作和展示都在现有的 Agent 对话里完成。运行时无需另开网页、申请账号、配置模型密钥或启动常驻服务。
+> 用 B 的单据做主图，配色沿用 A。以后这个项目的海报都用一个具体问题开头，这样客户一眼就能看出和自己有什么关系。
 
-![询价整理工作坊的三个真实候选，按一次盲评的标签顺序排列](docs/comparison.jpg)
+这句话包含两种决定。单据和配色只影响这次改稿。用问题开头是你希望复用的写作偏好，确认后才会在同一项目里生效。换一个 Agent 接手时，它能找到原稿、你保留的部分和选择的理由。
 
-*上图由内置示例的三张 PNG 合成。新建盲评时顺序会打乱，同一轮的字母始终对应同一份作品。*
+![TasteQuay 海报比稿示例。A 是米色信封，B 是标出两项待核对信息的询价单，C 是把三段对话整理成一页的蓝色海报](docs/comparison.jpg)
+
+*这是内置示例的一次实际导出。每轮盲评会打乱顺序，同一轮中的 A、B、C 始终对应同一份作品。*
 
 ## 安装
 
-准备支持插件的 `codex` 或 `claude` 命令行。已有本机的 TasteQuay 可执行文件时，在其所在目录运行一条命令即可。下面使用 Windows PowerShell。
-
-```powershell
-.\tastequay.exe install codex
-```
-
-需要在 Claude Code 中共用同一份库时再执行 `.\tastequay.exe install claude`。安装后开一个新会话。如果宿主提示信任或启用插件，请核对本地来源。插件名为 `tastequay@tastequay-local`。
-
-从源码安装需要 Rust 1.91 或更新版本和本机 C 工具链。先编译，然后按所用宿主选择 `install codex` 或 `install claude`。
+准备支持插件的 `codex` 或 `claude` 命令行。从 GitHub 安装需要 Rust 1.91 或更新版本和本机 C 工具链。
 
 ```sh
 cargo install --git https://github.com/kirie123/TasteQuay --locked
-tastequay install codex
 ```
 
-安装器把程序和插件放到当前用户的数据目录，注册到宿主的本地插件市场。程序用绝对路径启动，原始下载目录可以移动。仅想查看安装内容时执行 `tastequay package`，它不会注册插件。[手动接入、更新、卸载和备份](docs/operations.md)
+按使用的宿主执行安装命令。需要跨 Agent 续改时，可以在同一个系统账户下分别安装两个插件。
 
-## 第一轮，直接在对话里试
+| 宿主 | 已通过 Cargo 安装 | 已有 Windows 程序，在其所在目录运行 |
+| --- | --- | --- |
+| Codex | `tastequay install codex` | `.\tastequay.exe install codex` |
+| Claude Code | `tastequay install claude` | `.\tastequay.exe install claude` |
+
+安装后新开一个会话。插件名为 `tastequay@tastequay-local`，内置 Skill、stdio MCP 服务和本地 SQLite 数据库。创作和展示都在现有的 Agent 对话里完成，无需另开网页或为 TasteQuay 配置模型密钥。
+
+安装器会在用户数据目录保存一份程序副本，注册本地插件市场。只想检查安装内容时执行 `tastequay package`。[手动接入、更新、卸载和备份](docs/operations.md)
+
+## 试一次比稿
 
 > 用 TasteQuay 帮我给「询价整理工作坊」写三版邀请标题，项目名用 workshop。分别突出客户问题、现场演示和交付物。按 A/B/C 展示，等我选。
 
@@ -46,7 +48,7 @@ tastequay install codex
 
 也可说“把这张图存为 workshop 的参考，只借鉴上半部的标题层级，备注配色不适用”。参考资料可带来源、标签、局部区域、行号或时间段。素材授权与生成能力由用户和宿主提供。
 
-## 每次只读和当前任务有关的内容
+## 渐进式披露如何控制 Agent 上下文
 
 默认只注册三个工具。日常调用不用把完整文档、历史选择和素材库塞进上下文。
 
@@ -58,9 +60,9 @@ tastequay install codex
 
 默认模式单次工具结果的 JSON 正文上限为 2,048 个 UTF-8 字节。图片单独返回，重复请求可以带上 `if_unchanged`。这个上限只约束工具返回的文字，不能限制宿主的整个对话或图片消耗。[渐进式披露与接口示例](docs/protocol.md)
 
-## 本地演示
+## 离线导出海报对比图
 
-这个示例只用自带素材，会在一个新的临时目录生成一轮待评审的海报和对比图。不会写入正式库或替你选择。
+以下 PowerShell 示例只用自带素材，在一个新的临时目录生成待评审的海报和对比图。正式库不会被修改。若使用 Cargo 安装，把命令中的 `.\tastequay.exe` 换成 `tastequay`。
 
 ```powershell
 $demo = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
