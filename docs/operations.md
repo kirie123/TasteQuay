@@ -10,6 +10,8 @@
 
 | 已有环境 | 操作 |
 | --- | --- |
+| 已有 Python 3.9 及以上 | 在虚拟环境中使用 `python -m pip install tastequay`。[查看支持的平台](https://pypi.org/project/tastequay/#files) |
+| 已有 uv | `uvx tastequay install codex` 或 `uvx tastequay install claude`，按助手选择 |
 | 已有 Cargo 和本机 C 工具链 | `cargo install tastequay --locked` |
 | 已有可执行文件和 Codex CLI | `tastequay install codex` |
 | 已有可执行文件和 Claude Code CLI | `tastequay install claude` |
@@ -21,6 +23,8 @@
 PowerShell 中若程序就在当前目录，请将下文的 `tastequay` 替换为 `.\tastequay.exe`。macOS 和 Linux 从源码编译后可使用 `./target/release/tastequay`。当前实测平台和宿主版本见[验证记录](verification.md)。
 
 安装器调用宿主 CLI 注册本地插件。不会改写现有的宿主配置文件内容来拼接命令。请把对应的宿主 CLI 放在 PATH 上，确认 `codex plugin --help` 或 `claude plugin --help` 可用。安装后开启新会话。只保留一种安装方式，避免重复注册工具。
+
+使用 pip 更新时执行 `python -m pip install --upgrade tastequay`，随后重新运行对应助手的插件安装命令。安装器会复制一份程序到本地运行目录。若自定义了 `CODEX_HOME`，请先确认目录存在。执行 `tastequay --version` 可以核对当前终端使用的版本。
 
 ### 手动注册
 

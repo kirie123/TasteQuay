@@ -12,22 +12,27 @@ The first sentence revises this poster. The second proposes a project preference
 
 ## Install
 
-Use a plugin-capable Codex or Claude Code CLI. Install the executable from [crates.io](https://crates.io/crates/tastequay) with Rust 1.91+ and a C toolchain.
+Use a Codex or Claude Code CLI with plugin support. Choose **one** installer for the native `tastequay` command.
 
-```sh
-cargo install tastequay --locked
-```
+| Source | Command | Requirements |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/project/tastequay/) | `python -m pip install tastequay` | Python 3.9+ on a supported platform |
+| [crates.io](https://crates.io/crates/tastequay) | `cargo install tastequay --locked` | Rust 1.91+ and a C toolchain |
 
-**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
+PyPI includes the compiled CLI for Windows x64, macOS on Intel and Apple silicon, and Linux x64 and ARM64 with glibc 2.28+. No Rust compiler is needed for these wheels. There is no Python import API.
 
-Choose the command for your host. To share one library on the same computer, run both under the same system account with the same data directory.
+**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Close old sessions and update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
+
+After installing the CLI, register the plugin for your host. Run both commands under the same account and data directory to share one library.
 
 | Host | Install the plugin | Remove the plugin and keep the library |
 | --- | --- | --- |
 | Codex | `tastequay install codex` | `tastequay uninstall codex` |
 | Claude Code | `tastequay install claude` | `tastequay uninstall claude` |
 
-Open a new session. The plugin is named `tastequay@tastequay-local`. A single executable includes the Skill, local server and SQLite storage. Your agent supplies the writing or image tools. TasteQuay has no separate model account or API key.
+**Already using uv?** Skip both installation steps above and run `uvx tastequay install codex` or `uvx tastequay install claude`.
+
+Open a **new session**. The plugin is named `tastequay@tastequay-local`. A single executable includes the Skill, local server and SQLite storage. Your agent supplies the writing or image tools. TasteQuay has no separate model account or API key.
 
 ## Try a review
 

@@ -2,9 +2,18 @@
 
 ## 0.2.0 · 2026-12-28
 
-Windows x86-64，Rust 1.94.1。以下为隔离的合成负载测试，时间包含本机进程通信，不能外推到其他机器或真实素材分布。
+### 发布包与安装
+
+- [crates.io 0.2.0](https://crates.io/crates/tastequay/0.2.0) 的包摘要与本地预检一致。使用官方源重新安装，核对程序版本与默认工具列表。
+- [PyPI 0.2.0](https://pypi.org/project/tastequay/0.2.0/#files) 的五个 Wheel 均已从公开下载地址取回，逐一计算的 SHA-256 与[发布工作流](https://github.com/kirie123/TasteQuay/actions/runs/52250963098)的构建结果一致。PyPI 记录的发布源为本仓库的 `publish.yml` 和 `pypi` 环境。
+- Windows x64、Python 3.12 上使用独立环境、关闭缓存，分别用 pip 和 uvx 从 PyPI 安装并注册 Codex 插件。安装后的程序与受测 Wheel 中的程序逐字节相同。使用生成的 MCP 配置验证启动、默认三个工具及首次召回。
+
+### 功能与负载
+
+本机测试使用 Windows x86-64 和 Rust 1.94.1。下文的负载数据来自隔离的合成测试，时间包含本机进程通信，不能外推到其他机器或真实素材分布。
 
 - `cargo fmt --check`、`cargo clippy --locked --all-targets -- -D warnings`、调试和发行模式各 55 项测试通过。覆盖版本 1 快照升级和回滚、8 客户端重试、原生授权、纠正反馈、证据源去重、过期与并发替换、向量过滤、分享包导入回滚。见[反馈测试](../tests/feedback.rs)和[范围与分享](../tests/style.rs)。
+- [五个平台的构建与测试](https://github.com/kirie123/TasteQuay/actions/runs/52249593609)覆盖 Windows x64、macOS Intel 和 Apple 芯片、Linux x64 和 ARM64。每个平台从本机 Wheel 离线安装后，检查两个插件清单，启动服务并运行首次召回。另在 Windows 隔离宿主目录中实际注册两个插件，用 Codex 的 MCP 命令写入反馈，由 Claude Code 的 MCP 命令关联修改，再由前者读取。此项验证的是插件与本地库的协作，未评测大模型在真实任务中是否主动选择工具。
 - [双客户端 SDK](../tests/sdk.cjs) 验证默认 3 个入口及可选 13 个直接工具。用 maturin 1.17.1 构建 Windows Wheel，在全新虚拟环境[离线安装](../tests/wheel.py)，核查两个宿主清单、stdio 初始化、工具列表、首次查询和完整性。Twine 7.0.0 严格检查通过。
 - `node tests/soak.cjs target/release/tastequay.exe 25000 compact 1500` 测试 1,500 个引用、12 条有效规则，预热 500 次。召回 P50 / P95 为 1.34 / 1.51 毫秒。每 2,500 次采样的句柄数均为 70，首次和末次采样工作集约为 9.44 和 9.85 MiB。短期采样不能排除长期泄漏。
 - `python tests/feedback_load.py target/release/tastequay.exe 4000` 验证 4,000 次反馈、4,000 次改稿、2,000 个 256 维向量。10,451 次协议调用后数据库检查通过。召回、提炼与相似度查询 P95 分别为 2.37、10.13 和 12.14 毫秒。压力测试发现参考素材会挤占主动请求的反馈，修正后按规则、观察、参考交替返回，并验证 512 字节预算。向量是合成值，该测试不衡量模型的语义质量。

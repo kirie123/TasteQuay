@@ -38,20 +38,25 @@ TasteQuay 是给 **Codex 和 Claude Code** 使用的开源 AI 品味层（AI Tas
 
 ## 安装
 
-准备支持插件的 Codex 或 Claude Code 命令行。使用 Rust 1.91 及以上版本和 C 编译工具链，从 [crates.io](https://crates.io/crates/tastequay) 安装。
+先准备支持插件的 Codex 或 Claude Code 命令行。下面两种安装方式选一种即可。
 
-```sh
-cargo install tastequay --locked
-```
+| 来源 | 安装命令 | 环境要求 |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/project/tastequay/) | `python -m pip install tastequay` | Python 3.9 及以上，平台支持见下文 |
+| [crates.io](https://crates.io/crates/tastequay) | `cargo install tastequay --locked` | Rust 1.91 及以上和 C 编译工具链 |
 
-**从 0.1 升级时**，先用 `tastequay backup before-upgrade.sqlite3` 备份已有库。0.2 首次打开时会升级数据库，旧版无法继续使用新库。请一起更新共享同一个库的所有宿主。
+PyPI 提供编译好的命令行程序，支持 Windows x64、搭载 Intel 或 Apple 芯片的 Mac，以及使用 glibc 2.28 及以上的 Linux x64 和 ARM64。通过 pip 安装无需 Rust。安装后在终端运行 `tastequay`，包中不含 Python 导入接口。
+
+**从 0.1 升级时**，先用 `tastequay backup before-upgrade.sqlite3` 备份已有库。0.2 首次打开时会升级数据库，旧版无法继续使用新库。请先关闭旧会话，再更新共用这个库的所有助手。
 
 按使用的宿主执行安装命令。需要跨 Agent 续改时，可以在同一个系统账户下分别安装两个插件。
 
-| 宿主 | 已通过 Cargo 安装 | 已有 Windows 程序，在其所在目录运行 |
+| 宿主 | 已通过 pip 或 Cargo 安装 | 已有 Windows 程序，在其所在目录运行 |
 | --- | --- | --- |
 | Codex | `tastequay install codex` | `.\tastequay.exe install codex` |
 | Claude Code | `tastequay install claude` | `.\tastequay.exe install claude` |
+
+**已有 uv？** 可跳过上面两步，直接运行 `uvx tastequay install codex` 或 `uvx tastequay install claude`。
 
 安装后新开一个会话。插件名为 `tastequay@tastequay-local`，内置 Skill、stdio MCP 服务和本地 SQLite 数据库。创作和展示都在现有的 Agent 对话里完成，无需另开网页或为 TasteQuay 配置模型密钥。
 

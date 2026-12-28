@@ -48,6 +48,7 @@
       "@type": "SoftwareSourceCode",
       "name": "TasteQuay",
       "programmingLanguage": "Rust",
+      "sameAs": ["https://pypi.org/project/tastequay/", "https://crates.io/crates/tastequay"],
       "codeRepository": "https://github.com/kirie123/TasteQuay",
       "license": "https://github.com/kirie123/TasteQuay/blob/main/LICENSE",
       "description": "供 Codex 和 Claude Code 使用的本地 MCP 服务和 Agent Skill，按项目保存选稿理由与已确认的创作偏好。"
@@ -194,10 +195,11 @@
         <a class="inline-link" href="https://github.com/kirie123/TasteQuay/blob/main/docs/operations.md">手动接入、升级与备份 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
       </div>
       <div class="install-body">
-        <h3>从 crates.io 安装</h3>
-        <p id="requirements">准备 Rust 1.91 或更新版本、C 编译工具链，以及支持插件的宿主命令行。先装程序，再按使用的助手选择接入命令。从 0.1 升级请先备份旧库。</p>
+        <h3>安装 TasteQuay</h3>
+        <p id="requirements">先用 pip 或 Cargo 安装，再执行对应助手的命令。pip 需要 Python 3.9 或更新版本，支持 Windows x64、macOS 和 Linux（x64 或 ARM64，glibc 2.28 起）。Cargo 需要 Rust 1.91 或更新版本和 C 工具链。升级前请备份旧库。</p>
         <div class="terminal">
-          <div><span>安装程序</span><code id="cargo">cargo install tastequay <span>--locked</span></code></div>
+          <div><span>pip</span><code id="pip">python -m pip install tastequay</code></div>
+          <div><span>Cargo</span><code id="cargo">cargo install tastequay <span>--locked</span></code></div>
           <div><span>Codex</span><code id="codex">tastequay install codex</code></div>
           <div><span>Claude Code</span><code id="claude">tastequay install claude</code></div>
         </div>
@@ -233,6 +235,10 @@
           <p>可以。普通创作默认只读。说“按 workshop 的文案风格写一封邀请邮件”即可。明确要求对比方案或选稿时，助手才应创建评审。</p>
         </details>
         <details>
+          <summary>我说「这次把橙色去掉」，以后就不会再用橙色了吗？</summary>
+          <p>这句话只改眼前这一稿。普通改稿默认不记录。开启项目反馈后，助手可以保存你的原话，把它猜测的原因单独列出，再关联修改稿。只有你确认过的偏好才会影响下一次创作。</p>
+        </details>
+        <details>
           <summary>Codex 和 Claude Code 能共享同一份记忆吗？</summary>
           <p>两者连接同一台机器上的同一份 TasteQuay 资料库后，就能读取其中的评审、参考和已确认偏好。各自的聊天记录仍保留在原来的宿主里。</p>
         </details>
@@ -247,6 +253,8 @@
 <footer class="rail">
   <span><svg class="mark" viewBox="0 0 40 36" fill="currentColor" aria-hidden="true"><path d="M0 4h39l-5 8H5zm5.8 10H33l-4.9 8H10.7zm6 10H27l-4.8 8h-5.6z"/></svg> TasteQuay · <a href="https://github.com/kirie123/TasteQuay/blob/main/LICENSE">MIT</a></span>
   <nav aria-label="参考文档">
+    <a href="https://pypi.org/project/tastequay/" lang="en">PyPI</a>
+    <a href="https://crates.io/crates/tastequay" lang="en">crates.io</a>
     <a href="https://github.com/kirie123/TasteQuay/blob/main/README.zh-CN.md">中文文档</a>
     <a href="https://github.com/kirie123/TasteQuay/blob/main/docs/protocol.md">MCP 接口</a>
     <a href="https://github.com/kirie123/TasteQuay/blob/main/docs/verification.md">测试记录</a>

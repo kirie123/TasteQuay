@@ -34,20 +34,25 @@ Capture is **off by default**. Run `tastequay capture workshop feedback` for tex
 
 ## Install
 
-Use a plugin-capable Codex or Claude Code CLI. Install the executable from [crates.io](https://crates.io/crates/tastequay) with Rust 1.91+ and a C toolchain.
+Use a Codex or Claude Code CLI with plugin support. Choose **one** installer for the native `tastequay` command.
 
-```sh
-cargo install tastequay --locked
-```
+| Source | Command | Requirements |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/project/tastequay/) | `python -m pip install tastequay` | Python 3.9+ on a supported platform |
+| [crates.io](https://crates.io/crates/tastequay) | `cargo install tastequay --locked` | Rust 1.91+ and a C toolchain |
 
-**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
+PyPI includes the compiled CLI for Windows x64, macOS on Intel and Apple silicon, and Linux x64 and ARM64 with glibc 2.28+. No Rust compiler is needed for these wheels. There is no Python import API.
 
-Choose your host, or run both commands under the same account to share a library.
+**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Close old sessions and update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
 
-| Host | After installing with Cargo | If you already have the Windows executable |
+After installing the CLI, register the plugin for your host. Run both commands under the same account and data directory to share one library.
+
+| Host | After installing with pip or Cargo | If you already have the Windows executable |
 | --- | --- | --- |
 | Codex | `tastequay install codex` | `.\tastequay.exe install codex` |
 | Claude Code | `tastequay install claude` | `.\tastequay.exe install claude` |
+
+**Already using uv?** Skip both installation steps above and run `uvx tastequay install codex` or `uvx tastequay install claude`.
 
 Open a **new session**. The installer registers `tastequay@tastequay-local` with the host. The executable bundles a Skill, a local stdio MCP server and SQLite storage. Your host provides the model and creative tools. TasteQuay needs no API key of its own.
 
