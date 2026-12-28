@@ -12,7 +12,7 @@ The first sentence revises this poster. The second proposes a project preference
 
 ## Install
 
-Use a Codex or Claude Code CLI with plugin support. Choose **one** installer for the native `tastequay` command.
+Choose **one** installer for the native `tastequay` command. Codex and Claude Code support a plugin with a Skill. For Pi, WorkBuddy, DeepSeek Harness or another stdio host, follow the [direct MCP setup](clients/README.md#connect-without-a-plugin).
 
 | Source | Command | Requirements |
 | --- | --- | --- |
@@ -23,14 +23,16 @@ PyPI includes the compiled CLI for Windows x64, macOS on Intel and Apple silicon
 
 **Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Close old sessions and update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
 
-After installing the CLI, register the plugin for your host. Run both commands under the same account and data directory to share one library.
+For a plugin, use your host’s plugin-enabled CLI. Run the command for each host you use under the same account and with the same data directory.
 
 | Host | Install the plugin | Remove the plugin and keep the library |
 | --- | --- | --- |
 | Codex | `tastequay install codex` | `tastequay uninstall codex` |
 | Claude Code | `tastequay install claude` | `tastequay uninstall claude` |
 
-**Already using uv?** Skip both installation steps above and run `uvx tastequay install codex` or `uvx tastequay install claude`.
+**Using uvx?** Skip the two steps above. Run `uvx tastequay@latest install codex` or `uvx tastequay@latest install claude`.
+
+**Updating?** Run `python -m pip install --upgrade tastequay` or repeat the Cargo command, then rerun the plugin installer. Each plugin uses a private copy. With uvx, repeat the `@latest` command. [Refresh the Claude Code cache and verify the running version](clients/README.md).
 
 Open a **new session**. The plugin is named `tastequay@tastequay-local`. A single executable includes the Skill, local server and SQLite storage. Your agent supplies the writing or image tools. TasteQuay has no separate model account or API key.
 

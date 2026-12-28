@@ -1,5 +1,7 @@
 # 安装、迁移与日常维护
 
+[按安装来源查看更新命令及 Pi、WorkBuddy、DeepSeek Harness 接入示例](clients/README.zh-CN.md)
+
 ## 版本升级
 
 0.2.0 的库版本为 2。已有库建议在打开前先执行 `tastequay backup before-upgrade.sqlite3`，确认目标文件名尚未使用。结束旧客户端，更新所有宿主。第一次启动新服务或运行 stats 等打开库的命令会在事务内升级。旧程序无法打开已升级的库。需要回退时使用 0.1 和升级前的副本恢复到空目录。0.2 也支持从版本 1 的备份恢复到新目录。
@@ -11,7 +13,7 @@
 | 已有环境 | 操作 |
 | --- | --- |
 | 已有 Python 3.9 及以上 | 在虚拟环境中使用 `python -m pip install tastequay`。[查看支持的平台](https://pypi.org/project/tastequay/#files) |
-| 已有 uv | `uvx tastequay install codex` 或 `uvx tastequay install claude`，按助手选择 |
+| 已有 uv | `uvx tastequay@latest install codex` 或 `uvx tastequay@latest install claude`，按助手选择 |
 | 已有 Cargo 和本机 C 工具链 | `cargo install tastequay --locked` |
 | 已有可执行文件和 Codex CLI | `tastequay install codex` |
 | 已有可执行文件和 Claude Code CLI | `tastequay install claude` |
@@ -96,7 +98,7 @@ tastequay --home "./restored-001" stats
 
 ## 升级和异常处理
 
-升级前先备份，使用新版本的 `install` 重新注册并打开新会话。用 `session_manage info` 检查程序路径，再执行该程序的 `--version` 核对版本。若宿主缓存仍指向旧版本，先用相同库目录的 `uninstall` 注销，再执行 `install`。安装器保留用过的程序版本，避免影响仍在运行的宿主。
+升级前先备份，使用新版本的 `install` 重新注册并打开新会话。Claude Code 用户级插件可执行 `claude plugin update tastequay@tastequay-local --scope user` 刷新缓存。再通过 `taste_action` 传入 `{"op":"session_manage","args":{"action":"info"}}`，对返回的 `executable` 执行 `--version`。若版本仍旧，确认宿主与终端的程序路径、用户和数据目录相同，再考虑注销并重新安装。安装器保留用过的程序版本，避免影响仍在运行的宿主。
 
 `tastequay uninstall codex` 或 `tastequay uninstall claude` 只注销对应宿主中的本地插件和专用市场。数据库、暂存文件和程序副本都保留。若已有同名市场指向其他来源，安装器将拒绝替换，请先检查宿主市场列表。
 

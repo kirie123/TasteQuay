@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tastequay": {
+      "type": "stdio",
+      "command": "tastequay",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

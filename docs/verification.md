@@ -8,6 +8,12 @@
 - [PyPI 0.2.0](https://pypi.org/project/tastequay/0.2.0/#files) 的五个 Wheel 均已从公开下载地址取回，逐一计算的 SHA-256 与[发布工作流](https://github.com/kirie123/TasteQuay/actions/runs/52250963098)的构建结果一致。PyPI 记录的发布源为本仓库的 `publish.yml` 和 `pypi` 环境。
 - Windows x64、Python 3.12 上使用独立环境、关闭缓存，分别用 pip 和 uvx 从 PyPI 安装并注册 Codex 插件。安装后的程序与受测 Wheel 中的程序逐字节相同。使用生成的 MCP 配置验证启动、默认三个工具及首次召回。
 
+### 升级与其他客户端
+
+- 在隔离目录中给 Codex 和 Claude Code 安装 0.1.1，创建带图评审并备份。用 uvx 更新到 0.2.0 后，原评审 ID 仍可用，导出图片逐字节相同，深度检查通过。Claude Code 2.1.358 的 MCP 已运行新版，但插件列表一度仍显示 0.1.1。执行[用户级插件更新](clients/README.zh-CN.md)后，版本记录与运行目录一致。
+- 在 Windows x64 上用两个 CLI 注册直接 stdio 服务并检查启动参数，Claude Code 返回已连接。Pi 1.12.0 的 `pi mcp list` 列出 3 个工具。DeepSeek Harness 官方 MCP 客户端 0.4.0-rc.1 在测试用工具注册表中通过默认和按需两种模式调用 `taste_recall`，断开后注册清空。
+- [连接器 JSON](clients/mcp.json) 可以拉起进程、列出工具并完成首次检索。尚未在 WorkBuddy 或 DeepSeek Harness 完整桌面界面中验证，也未使用在线模型评估自动调用率。
+
 ### 功能与负载
 
 本机测试使用 Windows x86-64 和 Rust 1.94.1。下文的负载数据来自隔离的合成测试，时间包含本机进程通信，不能外推到其他机器或真实素材分布。

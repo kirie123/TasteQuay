@@ -38,7 +38,7 @@ TasteQuay 是给 **Codex 和 Claude Code** 使用的开源 AI 品味层（AI Tas
 
 ## 安装
 
-先准备支持插件的 Codex 或 Claude Code 命令行。下面两种安装方式选一种即可。
+下面两种安装方式选一种即可。Codex 和 Claude Code 支持带 Skill 的插件。使用 Pi、WorkBuddy、DeepSeek Harness 或其他 stdio 客户端时，可按[直接接入 MCP 的步骤](docs/clients/README.zh-CN.md#只接-mcp)配置。
 
 | 来源 | 安装命令 | 环境要求 |
 | --- | --- | --- |
@@ -56,7 +56,9 @@ PyPI 提供编译好的命令行程序，支持 Windows x64、搭载 Intel 或 A
 | Codex | `tastequay install codex` | `.\tastequay.exe install codex` |
 | Claude Code | `tastequay install claude` | `.\tastequay.exe install claude` |
 
-**已有 uv？** 可跳过上面两步，直接运行 `uvx tastequay install codex` 或 `uvx tastequay install claude`。
+**已有 uv？** 可跳过上面两步，直接运行 `uvx tastequay@latest install codex` 或 `uvx tastequay@latest install claude`。
+
+**更新时**，在原环境执行 `python -m pip install --upgrade tastequay` 或重跑 Cargo 命令，再执行一次对应的插件安装命令。用 uvx 时直接重跑带 `@latest` 的命令。Claude Code 还需[刷新插件缓存并核对版本](docs/clients/README.zh-CN.md)。
 
 安装后新开一个会话。插件名为 `tastequay@tastequay-local`，内置 Skill、stdio MCP 服务和本地 SQLite 数据库。创作和展示都在现有的 Agent 对话里完成，无需另开网页或为 TasteQuay 配置模型密钥。
 

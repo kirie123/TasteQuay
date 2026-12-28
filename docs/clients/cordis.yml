@@ -1,0 +1,7 @@
+- id: mcp-tastequay
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: tastequay
+    transport: stdio
+    command: tastequay
+    args: ["mcp"]
