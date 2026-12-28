@@ -1,12 +1,12 @@
 <img src="plugins/tastequay/.claude-plugin/icon.png" align="right" width="76" height="76" alt="TasteQuay">
 
-# TasteQuay
+# TasteQuay · A taste layer for AI agents
 
-**English** · [简体中文](README.zh-CN.md) · [Quickstart](docs/quickstart.md) · [Install](#install) · [MCP tools](#mcp-tools)
+**English** · [简体中文](README.zh-CN.md) · [大模型品味层使用指南](https://kirie123.github.io/TasteQuay/) · [Quickstart](docs/quickstart.md) · [Install](#install) · [MCP tools](#mcp-tools)
 
 **Compare drafts in chat. Remember why you chose one.**
 
-TasteQuay is a local-first MCP server and Agent Skill for **Codex** and **Claude Code**. Start a review in one agent, pick it up in the other, and reuse the design and writing preferences you approve.
+TasteQuay is a local-first MCP server and Agent Skill for **Codex** and **Claude Code**. Compare real drafts, explain what worked, and reuse your approved design and writing preferences across sessions. Start a review in one agent and continue in the other.
 
 ![TasteQuay compares three workshop posters side by side. A shows envelopes against an orange circle, B flags two missing fields on a quote request, and C turns three messages into one brief.](docs/comparison-en.jpg)
 
@@ -19,6 +19,12 @@ TasteQuay is a local-first MCP server and Agent Skill for **Codex** and **Claude
 **This revision** combines elements from A and B. Each letter stays attached to the draft you saw, even if you switch agents.
 
 **Future posters** can open with a customer question once you confirm that preference. The orange palette stays with this draft. You can scope a preference to a project, audience, channel or type of work.
+
+## How does a taste layer work?
+
+A taste layer gives an LLM access to the reasons behind your creative decisions. For example, a writing preference might be “Open workshop invitations with a question the reader has asked.” A design preference might be “Show the missing fields on the form.” You decide which observations carry over.
+
+TasteQuay stores the drafts, feedback and confirmed preferences in a local library. The agent retrieves relevant examples for the current brief. No model fine-tuning is required.
 
 ## Install
 

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>大模型品味层指南｜让 AI 记住你的审美和写作风格 · TasteQuay</title>
+  <meta name="description" content="TasteQuay 是给 Codex 和 Claude Code 的开源 AI 品味层。用三张真实海报试选稿，了解如何通过本地 MCP 服务和 Agent Skill，跨会话复用你确认的设计偏好、写作风格和选稿理由。">
+  <meta name="theme-color" content="#fafaf5">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://kirie123.github.io/TasteQuay/">
+  <link rel="sitemap" type="application/xml" href="https://kirie123.github.io/TasteQuay/sitemap.xml">
+  <link rel="icon" type="image/png" sizes="512x512" href="tastequay.png">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="TasteQuay">
+  <meta property="og:title" content="大模型品味层指南｜让 AI 记住你的审美和写作风格 · TasteQuay">
+  <meta property="og:description" content="TasteQuay 是给 Codex 和 Claude Code 的开源 AI 品味层。用三张真实海报试选稿，了解如何通过本地 MCP 服务和 Agent Skill，跨会话复用你确认的设计偏好、写作风格和选稿理由。">
+  <meta property="og:url" content="https://kirie123.github.io/TasteQuay/">
+  <meta property="og:image" content="https://kirie123.github.io/TasteQuay/comparison.jpg">
+  <meta property="og:image:width" content="1620">
+  <meta property="og:image:height" content="768">
+  <meta property="og:image:alt" content="同一个工作坊的三版海报，分别用信封、询价单和对话摘要呈现主题">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="大模型品味层指南｜让 AI 记住你的审美和写作风格 · TasteQuay">
+  <meta name="twitter:description" content="TasteQuay 是给 Codex 和 Claude Code 的开源 AI 品味层。用三张真实海报试选稿，了解如何通过本地 MCP 服务和 Agent Skill，跨会话复用你确认的设计偏好、写作风格和选稿理由。">
+  <meta name="twitter:image" content="https://kirie123.github.io/TasteQuay/comparison.jpg">
+  <link rel="stylesheet" href="guide.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "让大模型记住你的品味",
+    "name": "大模型品味层指南｜让 AI 记住你的审美和写作风格 · TasteQuay",
+    "description": "TasteQuay 是给 Codex 和 Claude Code 的开源 AI 品味层。用三张真实海报试选稿，了解如何通过本地 MCP 服务和 Agent Skill，跨会话复用你确认的设计偏好、写作风格和选稿理由。",
+    "url": "https://kirie123.github.io/TasteQuay/",
+    "mainEntityOfPage": "https://kirie123.github.io/TasteQuay/",
+    "inLanguage": "zh-CN",
+    "image": "https://kirie123.github.io/TasteQuay/comparison.jpg",
+    "author": {
+      "@type": "Person",
+      "name": "kirie123",
+      "url": "https://github.com/kirie123"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "TasteQuay",
+      "programmingLanguage": "Rust",
+      "codeRepository": "https://github.com/kirie123/TasteQuay",
+      "license": "https://github.com/kirie123/TasteQuay/blob/main/LICENSE",
+      "description": "供 Codex 和 Claude Code 使用的本地 MCP 服务和 Agent Skill，按项目保存选稿理由与已确认的创作偏好。"
+    }
+  }
+  </script>
+  <script src="guide.js" defer></script>
+</head>
+
+<body>
+<a class="skip" href="#guide">跳到使用指南</a>
+<header class="masthead wrap">
+  <a class="brand" href="./" aria-label="TasteQuay 首页">
+    <img src="tastequay.png" width="38" height="38" alt="">
+    TasteQuay
+  </a>
+  <nav aria-label="指南导航">
+    <a href="#guide">用法</a>
+    <a href="#install">安装</a>
+    <a href="#faq">常见问题</a>
+    <a class="repo" href="https://github.com/kirie123/TasteQuay" lang="en">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <div class="intro">
+      <p class="eyebrow"><span aria-hidden="true"></span>大模型品味层 <b lang="en">/</b> AI TASTE LAYER</p>
+      <h1>让大模型<br>记住你的<em>品味</em></h1>
+      <p class="lead">喜欢这版海报的构图，想留住那版文案的语气。下次创作，还得从头解释吗？</p>
+      <p>TasteQuay 让 Codex 和 Claude Code 在新会话里，按项目复用你确认过的设计偏好与写作风格。</p>
+      <div class="actions">
+        <a class="primary" href="#install">安装 TasteQuay <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13l7 7 7-7"/></svg></a>
+        <a class="inline-link" href="#guide">看看怎么用</a>
+      </div>
+    </div>
+    <div id="compare" class="proof">
+      <div class="proof-top">
+        <strong id="pick-title">同一场工作坊，你会选哪张？</strong>
+        <a href="comparison.jpg">看大图 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+      </div>
+      <div class="picks" role="radiogroup" aria-labelledby="pick-title" aria-describedby="pick-hint">
+        <label class="choice">
+          <input name="poster" type="radio" value="a" aria-label="A 信封，别让询价沉在收件箱">
+          <span class="print"><img src="comparison.jpg" width="1620" height="768" alt="米色信封叠在橙红色圆形上，标题是别让询价沉在收件箱"></span>
+          <span class="caption"><b>A</b> 收件箱</span>
+        </label>
+        <label class="choice">
+          <input name="poster" type="radio" value="b" aria-label="B 询价单，还差哪两项" checked>
+          <span class="print"><img src="comparison.jpg" width="1620" height="768" alt="浅绿色海报上，询价单的规格和交期两栏标着待核对"></span>
+          <span class="caption"><b>B</b> 询价单</span>
+        </label>
+        <label class="choice">
+          <input name="poster" type="radio" value="c" aria-label="C 对话，把三段对话整理成一页">
+          <span class="print"><img src="comparison.jpg" width="1620" height="768" alt="蓝色海报把三条消息整理成一张询价摘要"></span>
+          <span class="caption"><b>C</b> 对话</span>
+        </label>
+      </div>
+      <div class="rationale" aria-live="polite" aria-atomic="true">
+        <p data-why="a">“我选 A。看到堆起来的信封，就想到每天早上翻邮件找询价的情景。”</p>
+        <p data-why="b">“我选 B。单子上只标了两处待核对，一眼就能看出还缺什么。”</p>
+        <p data-why="c">“我选 C。能看到三条消息变成一张摘要，我知道参加完能带走什么。”</p>
+      </div>
+      <p id="pick-hint" class="note">点击海报切换选稿理由示例。网页不会保存你的选择。</p>
+    </div>
+  </div>
+
+  <section class="chapter" id="guide" aria-labelledby="guide-title">
+    <div class="wrap split">
+      <div class="chapter-intro">
+        <p class="number">01 / 选稿与记忆</p>
+        <h2 id="guide-title">选了 B，下次就要用绿色吗？</h2>
+        <p>你可能只喜欢那两处“待核对”。AI 品味层把选稿理由、适用场景和例外保存在本机。哪些偏好带到下一次，由你决定。</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>这次，先把海报改好</h3>
+          <blockquote>用 B 的询价单，换成 A 的橙色和米色。其他地方不动。</blockquote>
+          <p>Agent 按这一轮的 A、B 对应关系改稿。配色只用在这次。</p>
+        </li>
+        <li>
+          <h3>以后，记住我为什么选它</h3>
+          <blockquote>记住，workshop 项目给销售负责人看的海报，要用一个具体问题开头，让人一眼看懂活动能解决什么。联合活动已有固定标题时除外。</blockquote>
+          <p>助手可以据此提出一条偏好。你确认后，下次为同一项目和受众制作海报时就能用到它。</p>
+        </li>
+        <li>
+          <h3>换个会话，试试另一场工作坊</h3>
+          <p>假设新主题是“报价核对工作坊”。下面是一种沿用偏好的标题写法。</p>
+          <p class="result">三家供应商的报价，差在哪一项？</p>
+          <p>你可以换一个连接同一本地库的 Agent，沿用提问方式，重新设计画面。</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="install" aria-labelledby="install-title" class="chapter">
+    <div class="wrap split">
+      <div class="chapter-intro">
+        <p class="number">02 / 安装与试用</p>
+        <h2 id="install-title">把品味层接入<br>Codex 或 Claude Code</h2>
+        <p>TasteQuay 是开源的本地 MCP 服务和 Agent Skill。你的编程助手提供模型和创作工具，无需为插件单独申请模型密钥。</p>
+        <a class="inline-link" href="https://github.com/kirie123/TasteQuay/blob/main/docs/operations.md">手动接入、升级与备份 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+      </div>
+      <div class="install-body">
+        <h3>从 GitHub 安装</h3>
+        <p>准备 Rust 1.91 或更新版本、C 编译工具链，以及支持插件的宿主命令行。先在终端运行第一条命令，再按使用的助手选择安装命令。</p>
+        <div class="terminal">
+          <div><span>安装程序</span><code id="cargo">cargo install --git https://github.com/<wbr>kirie123/<wbr>TasteQuay <span>--locked</span></code></div>
+          <div><span>Codex</span><code id="codex">tastequay install codex</code></div>
+          <div><span>Claude Code</span><code id="claude">tastequay install claude</code></div>
+        </div>
+        <h3>新开一个会话，先试文字比稿</h3>
+        <p>把这段话发给助手。看到候选后，再告诉它你选哪版、喜欢哪里。</p>
+        <blockquote id="prompt">用 TasteQuay 给 workshop 项目的“报价核对工作坊”写三版邀请标题，读者是销售负责人。分别从问题、场景和结果切入。按 A、B、C 展示，等我选。</blockquote>
+        <p id="copy-status" class="sr-only" role="status"></p>
+        <h3 class="verify">怎样验证 AI 记住了你的偏好？</h3>
+        <p>选定标题后，说“请记住，workshop 给销售负责人写邀请标题时，先提一个具体问题，因为读者要能马上判断是否和自己有关”。核对范围和理由，再亲自确认。没有弹出确认表单时，提案会留在待确认列表。</p>
+        <p>新开会话，问“用 TasteQuay 查一下，workshop 面向销售负责人的邀请标题有哪些已确认的偏好？先给我看原话和理由。”如果没有查到，先检查项目名、作品类型和确认状态。</p>
+        <a class="inline-link" href="https://github.com/kirie123/TasteQuay/blob/main/docs/operations.md#导入展示与确认">查看手动确认步骤 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="faq" aria-labelledby="faq-title">
+    <div class="wrap split">
+      <div class="chapter-intro">
+        <p class="number">03 / 常见问题</p>
+        <h2 id="faq-title">关于大模型品味层</h2>
+      </div>
+      <div class="answers">
+        <details open>
+          <summary>偏好记忆和提示词有什么区别？</summary>
+          <p>提示词告诉助手这次要做什么。TasteQuay 可以保留你确认过的审美偏好、文案风格和例外，下次按作品类型、项目、渠道与受众检索。当前要求优先。</p>
+        </details>
+        <details>
+          <summary>会把全部历史设计稿塞进上下文吗？</summary>
+          <p>默认先返回最多四条偏好和参考摘要，共用 1,536 个 UTF-8 字节的预算。Agent 需要理由、例外或图片时再按 ID 打开。这个预算只限制本次检索结果，图片和其他对话另计。</p>
+        </details>
+        <details>
+          <summary>我能直接要成品，不进行比稿吗？</summary>
+          <p>可以。普通创作默认只读。说“按 workshop 的文案风格写一封邀请邮件”即可。明确要求对比方案或选稿时，助手才应创建评审。</p>
+        </details>
+        <details>
+          <summary>Codex 和 Claude Code 能共享同一份记忆吗？</summary>
+          <p>两者连接同一台机器上的同一份 TasteQuay 资料库后，就能读取其中的评审、参考和已确认偏好。各自的聊天记录仍保留在原来的宿主里。</p>
+        </details>
+        <details>
+          <summary>我的作品存在哪？需要训练大模型吗？</summary>
+          <p>素材和偏好存放在本地 SQLite 库，无需微调模型。资料库和备份没有加密，返回给助手的内容会遵循宿主的数据设置。请为不同保密范围使用独立资料库，并先将敏感素材脱敏。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <span>TasteQuay · <a href="https://github.com/kirie123/TasteQuay/blob/main/LICENSE">MIT</a></span>
+  <nav aria-label="参考文档">
+    <a href="https://github.com/kirie123/TasteQuay/blob/main/README.zh-CN.md">中文文档</a>
+    <a href="https://github.com/kirie123/TasteQuay/blob/main/docs/protocol.md">MCP 接口</a>
+    <a href="https://github.com/kirie123/TasteQuay/blob/main/docs/verification.md">测试记录</a>
+    <a href="https://github.com/kirie123/TasteQuay" lang="en">English</a>
+  </nav>
+</footer>
+</body>
+</html>
