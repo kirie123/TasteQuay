@@ -468,6 +468,31 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
     }
     Ok(Matches { items, truncated })
 }
+/// Explain a true miss without exposing titles, rejected drafts, pending rules
+/// or data from other projects. The existence probes use the scope indexes.
+pub(crate) fn recall_result(c: &Connection, a: &Recall, page: &Matches) -> Result<Value> {
+    let mut out = json!({"preferences":[],"references":[],"truncated":page.truncated});
+    if !page.items.is_empty() || page.truncated {
+        return Ok(out);
+    }
+    let (rules, refs, any): (bool,bool,bool) = c.query_row(
+        "SELECT EXISTS(SELECT 1 FROM preferences WHERE state='confirmed' AND project IN ('',?1) AND kind IN ('*',?2)),
+                EXISTS(SELECT 1 FROM refs WHERE project IN ('',?1) AND kind IN ('*',?2)),
+                EXISTS(SELECT 1 FROM preferences WHERE state='confirmed' AND project IN ('',?1))
+                OR EXISTS(SELECT 1 FROM refs WHERE project IN ('',?1))",
+        params![a.project,a.artifact_type], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))
+    )?;
+    out["miss"] = if refs {
+        json!({"reason":"reference_terms","next":"Retry once with shorter task keywords. Keep scope and overrides."})
+    } else if rules {
+        json!({"reason":"scope_or_overrides","next":"Keep audience, channel and exclusions. Follow the brief."})
+    } else if any {
+        json!({"reason":"other_types","next":"Retry only a known type synonym. Keep other filters."})
+    } else {
+        json!({"reason":"no_scoped_material","next":"Use the brief. No saved style applies. Keep edit feedback local."})
+    };
+    Ok(out)
+}
 pub fn recall(c: &Connection, a: Recall) -> Result<Value> {
     let limit = a.limit.unwrap_or(8) as usize;
     let budget = a.byte_budget.unwrap_or(6000) as usize;
@@ -476,7 +501,7 @@ pub fn recall(c: &Connection, a: Recall) -> Result<Value> {
         "Invalid byte_budget or limit",
     )?;
     let page = matches(c, &a, limit)?;
-    let mut out = json!({"preferences":[],"references":[],"truncated":page.truncated});
+    let mut out = recall_result(c, &a, &page)?;
     for (group, item) in page.items {
         out[group].as_array_mut().unwrap().push(item);
         if serde_json::to_vec(&out)?.len() > budget {

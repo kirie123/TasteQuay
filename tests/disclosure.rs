@@ -450,6 +450,61 @@ fn compact_pointers_preserve_query_warnings_at_the_byte_boundary() {
 }
 
 #[test]
+fn empty_recall_explains_scope_without_disclosing_content() {
+    let d = tempdir().unwrap();
+    let db = Store::open(d.path()).unwrap();
+    let mut p = client(&db);
+    let mut q = json!({"project":"studio","artifact_type":"avatar","channel":"profile","task":"头像","byte_budget":512});
+    let get = |p: &mut Protocol, q: &Value| {
+        let v = payload(&request(p, "taste_recall", q.clone()));
+        assert!(v.to_string().len() <= 512);
+        assert!(!v.to_string().contains("PRIVATE"));
+        v
+    };
+    let empty = get(&mut p, &q);
+    assert_eq!(empty["miss"]["reason"], "no_scoped_material");
+    assert_eq!(db.stats().unwrap()["sessions"], 0);
+    confirmed(
+        &db,
+        &mut p,
+        json!({"project":"other","artifact_type":"avatar","aspect":"subject","rule":"PRIVATE","reason":"test"}),
+    );
+    action(
+        &mut p,
+        "taste_learn",
+        json!({"project":"studio","artifact_type":"avatar","aspect":"color","rule":"PRIVATE","reason":"test"}),
+    );
+    assert_eq!(get(&mut p, &q), empty);
+    confirmed(
+        &db,
+        &mut p,
+        json!({"project":"studio","artifact_type":"poster","aspect":"layout","rule":"PRIVATE","reason":"test"}),
+    );
+    q["if_unchanged"] = empty["etag"].clone();
+    let other = get(&mut p, &q);
+    assert_eq!(other["miss"]["reason"], "other_types");
+    q["if_unchanged"] = other["etag"].clone();
+    assert_eq!(get(&mut p, &q)["unchanged"], true);
+    confirmed(
+        &db,
+        &mut p,
+        json!({"project":"studio","artifact_type":"avatar","channel":"print","aspect":"tone","rule":"PRIVATE","reason":"test"}),
+    );
+    assert_eq!(get(&mut p, &q)["miss"]["reason"], "scope_or_overrides");
+    action(
+        &mut p,
+        "reference_manage",
+        json!({"action":"add","project":"studio","title":"harbor","artifact_type":"avatar","artifact":{"text":"harbor"}}),
+    );
+    assert_eq!(get(&mut p, &q)["miss"]["reason"], "reference_terms");
+    q["task"] = json!("harbor");
+    let hit = get(&mut p, &q);
+    assert_eq!(hit["references"].as_array().unwrap().len(), 1);
+    assert!(hit.get("miss").is_none());
+    assert_eq!(hit["preferences"], json!([]));
+}
+
+#[test]
 fn compact_list_distinguishes_scopes_without_broadening_recall() {
     let d = tempdir().unwrap();
     let db = Store::open(d.path()).unwrap();

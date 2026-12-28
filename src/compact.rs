@@ -25,7 +25,7 @@ pub fn catalog() -> Value {
     recall["properties"]["limit"] = json!({"type":"integer","minimum":1,"maximum":12,"default":4});
     recall["properties"]["if_unchanged"] = json!({"type":"string"});
     json!({"tools":[
-        {"name":"taste_recall","description":"Read confirmed rules and references for the exact project, type, audience and channel. Skip overridden aspects. Check partial rules, overlaps and exceptions before use. Reuse etag as if_unchanged.",
+        {"name":"taste_recall","description":"Read confirmed rules and references for the exact project, type, audience and channel. Skip overridden aspects. Check partial rules, overlaps and exceptions before use. On miss use the brief, never infer saved taste. Reuse etag as if_unchanged.",
             "inputSchema":recall,"annotations":{"readOnlyHint":true,"openWorldHint":false}},
         {"name":"taste_open","description":"Open one ID. Default summary. part: detail, a field (e.g. reason, annotations, result), text, or preview (explicit media). Pass next as offset.",
             "inputSchema":{"type":"object","required":["id"],"additionalProperties":false,
@@ -278,7 +278,7 @@ fn recall(c: &Connection, mut args: Value) -> Result<Value> {
         "Invalid budget or limit",
     )?;
     let page = k::matches(c, &a, limit)?;
-    let mut out = json!({"preferences":[],"references":[],"truncated":page.truncated});
+    let mut out = k::recall_result(c, &a, &page)?;
     // Reserve the exact stamp overhead. Switching false to true only saves space.
     let stamp_bytes = r#","etag":"""#.len() + ETAG_LENGTH;
     let mut remaining = budget - size(&out) - stamp_bytes;

@@ -10,6 +10,12 @@ Use only the section needed for this request. Ordinary work stays read-only. A r
 - For past decisions, open the matching session, then the review ID with `part=result` for the decision and the user's words. Open `previous_result` on the session for an earlier revision. Answer a history question without resubmitting anything.
 - For paged fields pass `next` as `offset` on the same ID and part. For lists use `next_offset`. Pass the prior `etag` as `if_unchanged` only for the same request while its content is available. Stop when you have enough evidence.
 
+## Empty recall and revisions
+
+For `no_scoped_material`, use the brief immediately. For `scope_or_overrides`, respect the filters. For `other_types`, retry only a known synonym. For `reference_terms`, shorten task keywords once. Never change project, audience, channel or exclusions to force a match. A truncated result is inconclusive.
+
+“Too abrupt” describes this draft. Softer contrast is one possible experiment. Keep the subject and framing unless the brief calls for a change. Do not record “dislikes vivid colors” from this comment. If asked to remember a preference, confirm the wording and scope using the normal approval flow.
+
 ## Read or save a reference
 
 Use `taste_action` with `{"op":"reference_manage","args":{"action":"search","project":"workshop","query":"header"}}` to find examples. Search includes personal references. Check the project and intended use. For a known reference, `get` gives a summary and annotation count. To read annotations, pass this object to `taste_open`.
