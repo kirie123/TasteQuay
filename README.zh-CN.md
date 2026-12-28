@@ -30,13 +30,21 @@ TasteQuay 是给 **Codex 和 Claude Code** 使用的开源 AI 品味层（AI Tas
 
 [打开中文指南，试选三张海报并查看不同的选稿理由](https://kirie123.github.io/TasteQuay/#compare)
 
+## 一句「太突兀了」，能留下什么？
+
+是配色太亮，标题太大，还是人物抢了画面？开启项目反馈后，Agent 可以把你的原话和它的推测分开存，再关联修改稿。另一个作品也出现同类反馈时，你可以对照两次原稿，再决定是否值得成为长期规则。
+
+默认关闭。用 `tastequay capture workshop feedback` 允许记录文字，`artifacts` 允许同时附上作品。用 `tastequay capture workshop off` 停止记录。服务只处理 Agent 提交的内容，不监听聊天。[反馈、证据与分享](docs/feedback.md)
+
 ## 安装
 
-准备支持插件的 `codex` 或 `claude` 命令行。从 GitHub 安装需要 Rust 1.91 或更新版本和本机 C 工具链。
+准备支持插件的 Codex 或 Claude Code 命令行。使用 Rust 1.91 及以上版本和 C 编译工具链，从 [crates.io](https://crates.io/crates/tastequay) 安装。
 
 ```sh
-cargo install --git https://github.com/kirie123/TasteQuay --locked
+cargo install tastequay --locked
 ```
+
+**从 0.1 升级时**，先用 `tastequay backup before-upgrade.sqlite3` 备份已有库。0.2 首次打开时会升级数据库，旧版无法继续使用新库。请一起更新共享同一个库的所有宿主。
 
 按使用的宿主执行安装命令。需要跨 Agent 续改时，可以在同一个系统账户下分别安装两个插件。
 

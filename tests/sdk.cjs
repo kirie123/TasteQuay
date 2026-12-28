@@ -58,12 +58,15 @@ async function main(){
   const a=await connect(),b=await connect(false);
   const brief={project:"sample",artifact_type:"poster"};
   try{
-    assert.equal(a.schemas.size,compact?3:11);
+    assert.equal(a.schemas.size,compact?3:13);
     if(compact){
       const help=await a.call("taste_action",{op:"review_request"});
       assert.match(help.args,/session_id/);
       assert.equal(run("stats").sessions,0);
     }
+    assert.equal((await a.call("capture",{project:brief.project})).capture,"off");
+    if(!compact)assert.deepEqual((await a.call("feedback_manage",{action:"list",project:brief.project})).items,[]);
+    else assert.deepEqual((await a.call("observations",{project:brief.project})).items,[]);
     const info=await a.call("session_manage",{action:"info"});
     assert.equal(info.max_file_bytes,24*1024*1024);
     const session=await a.call("session_manage",{action:"create",...brief,title:"A/B/C",goal:"Show the next step"});

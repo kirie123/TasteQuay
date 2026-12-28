@@ -10,6 +10,9 @@ use tastequay::{backup, catalog, restore, Access, Error, Result, Store};
 const HELP: &str = r#"TasteQuay   |   local creative review for people and agents
 
 tastequay [options] <command>
+  capture PROJECT [off|feedback|artifacts]    local owner setting (default off)
+  style export PROJECT NEW_FILE    active rules only, review before sharing
+  style import PROJECT FILE        proposed rules only, no auto-approval
   export <id> <new-file>     original asset or JPEG comparison sheet for a review
   install <codex|claude>     register bundled Skill and MCP via the host CLI
   uninstall <codex|claude>   remove plugin registration, keep data
@@ -127,6 +130,19 @@ fn execute() -> Result<Option<Value>> {
         ("tools", ["--compact"]) => tastequay::compact::catalog(),
         ("backup", [dest]) => backup(&root, Path::new(dest))?,
         ("restore", [source]) => restore(&root, Path::new(source))?,
+        ("style", ["export", project, dest]) => open()?.export_style(project, Path::new(dest))?,
+        ("style", ["import", project, source]) => {
+            open()?.import_style(project, Path::new(source))?
+        }
+        ("capture", [project]) => open()?.call("capture", json!({"project":project}), &access)?,
+        ("capture", [project, mode]) => open()?.call(
+            "capture",
+            json!({"project":project,"mode":mode}),
+            &Access {
+                owner: true,
+                ..Access::default()
+            },
+        )?,
         ("stats", []) => open()?.stats()?,
         ("doctor", [] | ["--deep"]) => open()?.doctor(!tail.is_empty())?,
         ("gc", [] | ["--apply"]) => open()?.gc(!tail.is_empty())?,

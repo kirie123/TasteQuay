@@ -1,6 +1,6 @@
 # Using TasteQuay
 
-Use only the section needed for this request. Ordinary work stays read-only. A request for several deliverables alone does not authorize a review.
+Use only the section needed for this request. Read-only by default. A request for several deliverables alone does not authorize a review.
 
 ## Find a match or a past decision
 
@@ -16,7 +16,29 @@ For `no_scoped_material`, use the brief immediately. For `scope_or_overrides`, r
 
 “Too abrupt” describes this draft. Softer contrast is one possible experiment. Keep the subject and framing unless the brief calls for a change. Do not record “dislikes vivid colors” from this comment. If asked to remember a preference, confirm the wording and scope using the normal approval flow.
 
+## Feedback
+
+The user can request a project setting through `taste_action`. Ask only on explicit instruction. Use `{"op":"capture","args":{"project":"studio","mode":"feedback"}}` to request a native confirmation form. Omit mode for status. Never run owner commands or the local capture command for the user. Off is the default. An explicit opt-out always wins, even if a form is unavailable. Off stops new capture and retains history.
+
+With feedback enabled, record only the actual critique, the minimum identifying scope, and a separate optional hypothesis. Avoid secrets, full chats, inferred approval, unrelated remarks and transport requests. Reuse a short stable event_id when available for retries. Omit the artifact in feedback mode. Only artifacts mode permits attaching work to these operations. An explicitly requested comparison or reference has its own normal write path.
+
+```json
+{"op":"observe","args":{"project":"studio","artifact_type":"web/home","aspect":"opening","user_reply":"It sounds like a slogan.","hypothesis":"Try the reader's question."}}
+```
+
+After delivering the revision use the returned ID.
+
+```json
+{"op":"revise","args":{"observation_id":"obs_…","change":"Opened with the customer's exact question."}}
+```
+
+For the next comment use the previous observation_id as parent_id, preserving the project, type, audience and channel. A formal review records its own feedback once when capture is enabled. Supply an optional aspect to review_record and do not duplicate it via observe.
+
+For an explicit retrospective, request `observations` by project or `distill` by exact project, artifact_type, audience and channel. The latter lists recurring aspects and distinct observation_ids. Read individual quotes with taste_open, check for disagreement and show counterexamples. A recurring topic does not imply a common direction. A request to remember can use taste_learn with 2–8 independent observation_ids in that exact scope and aspect. Verify status after native confirmation. Do not change rules when the user only wants analysis.
+
 ## Read or save a reference
+
+`collect` accepts the fields of reference_manage.add without action, plus an optional mark and an optional embedding from a trusted encoder. A region stores an annotation on the full file. Import a crop if the rest is private. For optional similarity lookup use reference_manage with action=similar, project, artifact_type, and one reference_id or embedding {model,values}. Do not send assets to external services without permission.
 
 Use `taste_action` with `{"op":"reference_manage","args":{"action":"search","project":"workshop","query":"header"}}` to find examples. Search includes personal references. Check the project and intended use. For a known reference, `get` gives a summary and annotation count. To read annotations, pass this object to `taste_open`.
 
@@ -44,10 +66,10 @@ For “Keep A's color on B”, record the requested change as follows.
 
 ## Lasting preferences
 
-Only for an explicit request to remember a reusable preference, use `taste_learn` with scope, rule, aspect, reason, optional `exceptions` as one string and a relevant decided review_id when available. Show the scope, rule and exceptions. Request native `taste_confirm` for the user to approve. Verify the returned status. If approval is unavailable or declined, leave it proposed. The owner can use `<executable> --home <home> --owner call taste_confirm '{"preference_id":"pref_…"}'`. Never execute the owner command yourself.
+Only for an explicit request to remember a reusable preference, use `taste_learn` with scope, rule, aspect, reason, optional `exceptions` as one string and a relevant decided review_id when available. Use explicit type keys such as web/home or web/* for a family. Only propose a personal scope for an explicit cross-project request. Optional valid_until is an inclusive UTC date. Use supersedes only for an explicit replacement in the same scope. Show the scope, rule, exceptions, expiry and any replaced ID. Request native `taste_confirm` for the user to approve. Verify the returned status. If approval is unavailable or declined, leave it proposed. The owner can use `<executable> --home <home> --owner call taste_confirm '{"preference_id":"pref_…"}'`. Never execute the owner command yourself.
 
 For explicit forgetting, locate the exact preference by project and use `taste_forget`. Historical reviews and backups remain.
 
 ## Other transports
 
-With `tastequay call --compact TOOL -`, supply the same JSON on stdin. Export images for display. With `mcp --full-tools`, call operations directly. Read full preferences through scoped `taste_list` and apply only matches from `taste_recall`. Use `session_manage` get for session details, `review_get` with preview=true for a board, `reference_manage` get for annotations and preview with asset_id for media.
+With `tastequay call --compact TOOL -`, supply the same JSON on stdin. Export images for display. With `mcp --full-tools`, call operations directly. Use feedback_manage with action observe, revise, list, get, distill or remove. Use reference_manage.add for collect. Read full preferences through scoped `taste_list` and apply only matches from `taste_recall`. Use `session_manage` get for session details, `review_get` with preview=true for a board, `reference_manage` get for annotations and preview with asset_id for media.

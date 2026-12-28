@@ -1,6 +1,6 @@
 # TasteQuay
 
-Use confirmed preferences for project writing and design inside your coding agent. Ordinary briefs and history lookups stay read-only. Ask explicitly to compare drafts, keep elements across candidates or continue an existing review. Only approved preferences affect future briefs. The plugin includes a skill and a local stdio MCP service. It needs no service account or listening port.
+Use confirmed preferences for project writing and design inside your coding agent. Feedback capture is off by default. Ask to enable text-only feedback or feedback with artifacts for a named project. The agent can then record actual edits. Use capture mode off to stop. Ask explicitly to compare drafts, keep elements across candidates or continue an existing review. Only approved preferences affect future briefs. The plugin includes a skill and a local stdio MCP service. It needs no service account or listening port.
 
 From a compiled TasteQuay executable run `tastequay install codex` or `tastequay install claude`, then start a fresh session. This installs the private local marketplace with absolute paths. If installing directly from a source marketplace instead, place the matching executable on PATH first. Choose just one installation method.
 

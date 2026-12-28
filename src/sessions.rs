@@ -252,13 +252,14 @@ pub fn submit(c: &mut Connection, access: &Access, a: Candidate) -> Result<Value
     for p in &a.applied_preferences {
         check(
             tx.prepare(
-                "SELECT 1 FROM preferences WHERE id=? AND state='confirmed' AND project IN ('',?)
-                 AND kind IN ('*',?) AND audience IN ('',?) AND channel IN ('',?)",
+                "SELECT 1 FROM active_rules WHERE id=? AND project IN ('',?)
+                 AND kind IN ('*',?,?) AND audience IN ('',?) AND channel IN ('',?)",
             )?
             .exists(params![
                 p,
                 project,
                 s["artifact_type"].as_str(),
+                crate::knowledge::family(s["artifact_type"].as_str().unwrap()),
                 s["brief"]["audience"].as_str(),
                 s["brief"]["channel"].as_str()
             ])?,
@@ -482,6 +483,9 @@ pub enum Action {
 pub struct Decision {
     /// Quote the actual response. Attributed feedback, not authenticated approval.
     pub user_reply: String,
+    /// Optional feedback dimension for a capture-enabled project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect: Option<String>,
     pub review_id: String,
     pub decision: Action,
     pub base_candidate: Option<String>,
@@ -563,6 +567,7 @@ pub fn decide(c: &mut Connection, mut d: Decision) -> Result<Value> {
     };
     if tx.execute("UPDATE sessions SET updated=?,state=?,winner=?,round=round+?,revision=revision+1 WHERE id=? AND round=? AND state='pending'",
         params![time,status,winner,step,r["session_id"].as_str(),r["round"].as_u64()])?!=1{return Err(conflict("Stale review"))}
+    crate::feedback::capture_review(&tx, &d.review_id, d.aspect.as_deref().unwrap_or("overall"))?;
     let out = get(&tx, &d.review_id)?;
     tx.commit()?;
     Ok(out)

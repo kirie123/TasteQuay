@@ -9,6 +9,13 @@ use sha2::{Digest, Sha256};
 pub const MAX: usize = 2048;
 const ETAG_LENGTH: usize = 16;
 const OPS: &[&str] = &[
+    "capture",
+    "observe",
+    "revise",
+    "observations",
+    "distill",
+    "remove_observation",
+    "collect",
     "session_manage",
     "candidate_submit",
     "review_request",
@@ -31,7 +38,7 @@ pub fn catalog() -> Value {
             "inputSchema":{"type":"object","required":["id"],"additionalProperties":false,
             "properties":{"id":{"type":"string"},"part":{"type":"string"},"offset":{"type":"integer","minimum":0},"if_unchanged":{"type":"string"}}},
             "annotations":{"readOnlyHint":true,"openWorldHint":false}},
-        {"name":"taste_action","description":"Omit args for help. Supply args to execute. Filter lists by project. Start reviews only on request. Wait for the user's reply before review_record. Lasting rules need human confirmation.",
+        {"name":"taste_action","description":"Omit args for help. Supply args to execute. Filter lists by project. Record real edits only when capture permits. Start reviews only on request. Wait for the user's reply before review_record. Lasting rules need human confirmation.",
             "inputSchema":{"type":"object","additionalProperties":false,"required":["op"],
             "properties":{"op":{"type":"string","enum":OPS},"args":{"type":"object","additionalProperties":true}}},
             "annotations":{"readOnlyHint":false,"destructiveHint":true,"openWorldHint":false}}
@@ -57,6 +64,13 @@ impl Action {
 }
 pub fn help(name: &str) -> Value {
     let usage = match name {
+        "capture"=>"project, mode? (off | feedback | artifacts). Omit mode to read. A change requires human approval. Only request on explicit instruction.",
+        "observe"=>"Only if capture is enabled. project, artifact_type, aspect, user_reply (verbatim). Optional audience, channel, hypothesis (guess only), stable event_id, parent_id (revised observation), artifact (artifacts mode only). Never infer approval.",
+        "revise"=>"observation_id, change (what actually changed), artifact? (artifacts mode only). One immutable revision. Use its observation_id as parent_id for further feedback.",
+        "observations"=>"project, artifact_type?, aspect?, limit?, offset?. Unconfirmed history. Read exact user_reply and change via taste_open(id=observation_id,part=detail).",
+        "distill"=>"project, artifact_type, audience?, channel?, aspect?, limit?, offset?. Group recurring aspects across separate drafts. Open observation_ids to inspect quotes and disagreements. Use taste_learn only on request.",
+        "remove_observation"=>"observation_id. Explicit deletion access required. Linked evidence and parent revisions are protected.",
+        "collect"=>"Save a requested reference: project, artifact_type, title, artifact ({text}, {path}, {asset_id} or {base64}), source?, notes?, tags?, mark?:{aspect,note,region? or lines? or time_ms?}, embedding?:{model,values}. An empty project shares across projects.",
         "session_manage" => concat!(
             "action=info returns executable/home/import_root. ",
             "list(project, state?, limit?, offset?) for this exact project. ",
@@ -79,14 +93,14 @@ pub fn help(name: &str) -> Value {
         ),
         "review_record" => concat!(
             "review_id, user_reply (actual wording), decision (select | revise | reject_all), ",
-            "base_candidate (letter or ID), feedback?, ",
+            "base_candidate (letter or ID), feedback?, aspect?, ",
             "preserve?: [{candidate_id: letter or ID,mark:{aspect,note?,region?:[x,y,w,h]}}]. ",
             "Select requires a final base. Mixing means revise. ",
             "Reject all takes no base or picks. This never creates rules."
         ),
         "reference_manage" => concat!(
             "Read with action=search(project, artifact_type?, query?, limit?, offset?) ",
-            "or get(reference_id) for a summary. Use taste_open(id=reference_id,part=annotations) ",
+            "or similar(project,artifact_type,reference_id OR embedding:{model,values},limit?,offset?) or get(reference_id). Use taste_open(id=reference_id,part=annotations) ",
             "for notes or part=preview for media. ",
             "Write via add(project, artifact_type, title, artifact, source?, notes?, tags?) ",
             "with {text}, {path} under import_root or {asset_id}. Empty project means personal. ",
@@ -97,10 +111,10 @@ pub fn help(name: &str) -> Value {
             "Only on request. project (explicit empty string for personal), ",
             "artifact_type (* for all), aspect, rule, reason, exceptions?: string, ",
             "channel?, audience?, review_id?, polarity? (prefer | avoid). ",
-            "Creates a proposal pending human confirmation."
+            "Optional observation_ids (2..8 independent same-scope sources), valid_until (YYYY-MM-DD), supersedes (same scope ID). Creates a proposal pending human confirmation."
         ),
         "taste_list" => concat!(
-            "Locate by exact project (empty for personal). Optional state (confirmed | proposed), ",
+            "Locate by exact project (empty for personal). Optional state (confirmed | proposed | retired | expired), ",
             "limit, offset. Omit project only for an explicit library-wide request. ",
             "Read partial scopes with taste_open(id=preference_id,part=detail). ",
             "Apply only matches from taste_recall with the original scope."
@@ -138,6 +152,14 @@ fn summary(v: &Value) -> Value {
     let mut out = fields(
         v,
         &[
+            "capture",
+            "observation_id",
+            "parent_id",
+            "observation_ids",
+            "score",
+            "valid_until",
+            "supersedes",
+            "retired_by",
             "session_id",
             "round",
             "revision",
@@ -157,6 +179,7 @@ fn summary(v: &Value) -> Value {
         ],
     );
     for k in [
+        "user_reply",
         "title",
         "project",
         "artifact_type",
@@ -177,6 +200,9 @@ fn summary(v: &Value) -> Value {
             }
             out[k] = part;
         }
+    }
+    if v["change"].is_string() {
+        out["revised"] = json!(true);
     }
     if v["exceptions"].as_str().is_some_and(|s| !s.is_empty()) {
         out["has_exceptions"] = json!(true)
@@ -284,7 +310,9 @@ fn recall(c: &Connection, mut args: Value) -> Result<Value> {
     let mut remaining = budget - size(&out) - stamp_bytes;
     for (key, record) in page.items {
         let mut item = summary(&record);
-        item.as_object_mut().unwrap().remove("status");
+        if key != "observations" {
+            item.as_object_mut().unwrap().remove("status");
+        }
         let items = out[key].as_array_mut().unwrap();
         let Some(item) = append_if_fits(items, item, &mut remaining) else {
             continue;
@@ -294,6 +322,8 @@ fn recall(c: &Connection, mut args: Value) -> Result<Value> {
         let mut pointer = fields(
             &item,
             &[
+                "observation_id",
+                "status",
                 "preference_id",
                 "reference_id",
                 "polarity",
@@ -302,7 +332,7 @@ fn recall(c: &Connection, mut args: Value) -> Result<Value> {
             ],
         );
         pointer["partial"] = json!(true);
-        let label = if key == "preferences" {
+        let label = if key != "references" {
             "aspect"
         } else {
             "title"
@@ -342,6 +372,7 @@ fn open(c: &mut Connection, req: Open, access: &Access) -> Result<Value> {
         }
     }
     let mut v = match id.split('_').next().unwrap_or("") {
+        "obs" => crate::feedback::get(&tx,id)?,
         "pref" => k::rule(&tx, id)?,
         "ref" if matches!(part, "annotations" | "detail") => k::get_ref(&tx, id)?,
         "ref" => k::ref_header(&tx, id)?,
@@ -458,6 +489,27 @@ pub(crate) fn execute(
     if name == "taste_open" {
         return open(c, serde_json::from_value(args)?, access);
     }
+    // Compact convenience verbs never accept a nested action override.
+    let name = match name {
+        "observe" | "revise" | "observations" | "distill" | "remove_observation" | "collect" => {
+            check(
+                args.get("action").is_none(),
+                "Omit action for compact verbs",
+            )?;
+            args["action"] = json!(match name {
+                "observations" => "list",
+                "remove_observation" => "remove",
+                "collect" => "add",
+                _ => name,
+            });
+            if name == "collect" {
+                "reference_manage"
+            } else {
+                "feedback_manage"
+            }
+        }
+        _ => name,
+    };
     if name == "reference_manage" {
         match args["action"].as_str() {
             Some("get") => {
@@ -488,7 +540,12 @@ pub(crate) fn execute(
         }
     }
     let offset = args["offset"].as_u64().unwrap_or(0);
-    if matches!(name, "taste_list") || matches!(args["action"].as_str(), Some("list" | "search")) {
+    if matches!(name, "taste_list")
+        || matches!(
+            args["action"].as_str(),
+            Some("list" | "search" | "similar" | "distill")
+        )
+    {
         let limit = if args["limit"].is_null() {
             5
         } else {
@@ -502,6 +559,12 @@ pub(crate) fn execute(
     let v = Store::dispatch(c, name, args, access)?;
     if let Some(items) = v["items"].as_array() {
         let mut out = json!({"items":[]});
+        if v["truncated"] == true {
+            out["truncated"] = json!(true);
+        }
+        if name == "feedback_manage" {
+            out["usage"] = json!("Unconfirmed evidence. Inspect quotes before proposing a rule.");
+        }
         if name == "taste_list" {
             out["usage"] =
                 json!("Locate only. Apply rules via taste_recall with the original scope.");
@@ -515,7 +578,13 @@ pub(crate) fn execute(
                     // Never issue a cursor that points back to the same oversized row.
                     let mut pointer = fields(
                         item,
-                        &["session_id", "preference_id", "reference_id", "status"],
+                        &[
+                            "session_id",
+                            "preference_id",
+                            "reference_id",
+                            "observation_id",
+                            "status",
+                        ],
                     );
                     pointer["partial"] = json!(true);
                     if name == "taste_list" {

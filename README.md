@@ -26,13 +26,21 @@ A taste layer gives an LLM access to the reasons behind your creative decisions.
 
 TasteQuay stores the drafts, feedback and confirmed preferences in a local library. The agent retrieves relevant examples for the current brief. No model fine-tuning is required.
 
+## A revision is useful evidence
+
+“It feels too loud” might mean the colors, the headline or the layout. With feedback capture enabled for this project, your agent can keep those exact words, store its guess separately and link the next revision. When the same issue appears in another draft, inspect both examples before deciding whether to keep a rule.
+
+Capture is **off by default**. Run `tastequay capture workshop feedback` for text only, or choose `artifacts` to allow the agent to attach drafts. `tastequay capture workshop off` stops future recording. The server receives explicit tool calls and does not watch your conversations. [Feedback, evidence and sharing](docs/feedback.md)
+
 ## Install
 
-Use a plugin-capable `codex` or `claude` CLI. Building from GitHub requires Rust 1.91 or newer and a C toolchain.
+Use a plugin-capable Codex or Claude Code CLI. Install the executable from [crates.io](https://crates.io/crates/tastequay) with Rust 1.91+ and a C toolchain.
 
 ```sh
-cargo install --git https://github.com/kirie123/TasteQuay --locked
+cargo install tastequay --locked
 ```
+
+**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
 
 Choose your host, or run both commands under the same account to share a library.
 

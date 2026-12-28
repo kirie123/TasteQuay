@@ -12,11 +12,13 @@ The first sentence revises this poster. The second proposes a project preference
 
 ## Install
 
-You need a plugin-capable Codex or Claude Code CLI. To build from GitHub, use Rust 1.91 or later and a C toolchain.
+Use a plugin-capable Codex or Claude Code CLI. Install the executable from [crates.io](https://crates.io/crates/tastequay) with Rust 1.91+ and a C toolchain.
 
 ```sh
-cargo install --git https://github.com/kirie123/TasteQuay --locked
+cargo install tastequay --locked
 ```
+
+**Upgrading from 0.1?** Back up the library with `tastequay backup before-upgrade.sqlite3` before starting the new server. Update all hosts sharing the library. Version 0.2 upgrades the schema on first open. Older clients cannot use the upgraded database.
 
 Choose the command for your host. To share one library on the same computer, run both under the same system account with the same data directory.
 
@@ -29,7 +31,7 @@ Open a new session. The plugin is named `tastequay@tastequay-local`. A single ex
 
 ## Try a review
 
-The Skill treats ordinary briefs, edits and history requests as read-only. Ask for a comparison when you want a review. Start with text so you can test the whole process without an image model.
+The Skill treats ordinary work as read-only by default. [Project capture](feedback.md) lets you opt in to feedback from revisions. Ask for a comparison when you want a review. Start with text so you can test the whole process without an image model.
 
 **1. Ask for alternatives.**
 

@@ -8,7 +8,7 @@ use std::{
 };
 
 const APP: i64 = 0x54515559;
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 const DB: &str = "tastequay.sqlite3";
 #[derive(Clone, Debug)]
 pub struct Store {
@@ -33,7 +33,7 @@ fn identity(c: &Connection) -> Result<(i64, i64)> {
 }
 fn verify(c: &Connection) -> Result<()> {
     check(
-        identity(c)? == (APP, VERSION),
+        matches!(identity(c)?, (APP, 1 | VERSION)),
         "Incompatible library or schema",
     )?;
     check(
@@ -54,8 +54,10 @@ impl Store {
             let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
             match identity(&tx)? {
                 (0, 0) if !tx.prepare("SELECT 1 FROM sqlite_master")?.exists([])? => {
-                    tx.execute_batch(include_str!("schema.sql"))?
+                    tx.execute_batch(include_str!("schema.sql"))?;
+                    tx.execute_batch(include_str!("upgrade_v2.sql"))?
                 }
+                (APP, 1) => tx.execute_batch(include_str!("upgrade_v2.sql"))?,
                 (APP, VERSION) => (),
                 _ => return Err(invalid("Unknown database or schema version")),
             }
@@ -76,7 +78,10 @@ impl Store {
         one(&c,"SELECT json_object('schema',?1,'assets',count(*),'asset_bytes',coalesce(sum(bytes),0),
             'sessions',(SELECT count(*) FROM sessions),'candidates',(SELECT count(*) FROM candidates),
             'pending',(SELECT count(*) FROM reviews WHERE decided IS NULL),
-            'references',(SELECT count(*) FROM refs),'confirmed',(SELECT count(*) FROM preferences WHERE state='confirmed'),
+            'references',(SELECT count(*) FROM refs),'confirmed',(SELECT count(*) FROM active_rules),
+            'observations',(SELECT count(*) FROM observations),'embeddings',(SELECT count(*) FROM embeddings),
+            'retired',(SELECT count(*) FROM preferences WHERE retired_by IS NOT NULL),
+            'expired',(SELECT count(*) FROM preferences WHERE state='confirmed' AND retired_by IS NULL AND valid_until<date('now')),
             'proposed',(SELECT count(*) FROM preferences WHERE state='proposed')) FROM assets",[VERSION],"library")
     }
     pub fn doctor(&self, deep: bool) -> Result<Value> {
@@ -106,6 +111,12 @@ impl Store {
         check(!tx.prepare("SELECT 1 FROM sessions s WHERE (state='pending') != EXISTS
             (SELECT 1 FROM reviews r WHERE r.session_id=s.id AND r.decided IS NULL) OR
             (state='finalized' AND NOT EXISTS (SELECT 1 FROM candidates k WHERE k.session_id=s.id AND k.id=s.winner)) LIMIT 1")?.exists([])?,"Broken review state")?;
+        check(!tx.prepare("SELECT 1 FROM observations child JOIN observations parent ON child.parent_id=parent.id
+            WHERE parent.seq>=child.seq OR parent.project!=child.project OR parent.kind!=child.kind
+            OR parent.audience!=child.audience OR parent.channel!=child.channel OR parent.change_note IS NULL LIMIT 1")?.exists([])?, "Invalid observation lineage")?;
+        check(!tx.prepare("SELECT 1 FROM evidence e JOIN preferences p ON p.id=e.preference_id
+            JOIN observations o ON e.observation_id=o.id WHERE p.project!=o.project OR p.kind!=o.kind
+            OR p.aspect!=o.aspect OR p.audience!=o.audience OR p.channel!=o.channel LIMIT 1")?.exists([])?, "Invalid evidence scope")?;
         let mut verified = 0;
         if deep {
             let mut query = tx.prepare("SELECT id,body FROM assets")?;
@@ -130,7 +141,9 @@ impl Store {
         let mut c = self.connection()?;
         let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let unused = " FROM assets a WHERE NOT EXISTS(SELECT 1 FROM candidates WHERE asset_id=a.id)
-                 AND NOT EXISTS(SELECT 1 FROM refs WHERE asset_id=a.id)";
+                 AND NOT EXISTS(SELECT 1 FROM refs WHERE asset_id=a.id)
+                 AND NOT EXISTS(SELECT 1 FROM observations WHERE original=a.id)
+                 AND NOT EXISTS(SELECT 1 FROM observations WHERE revised=a.id)";
         let mut stats = one(
             &tx,
             &format!(
@@ -153,7 +166,10 @@ impl Store {
 // Reserve the destination and use SQLite's online backup API. Never overwrite a library.
 fn snapshot(source: &Path, dest: &Path) -> Result<Value> {
     let src = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    check(identity(&src)? == (APP, VERSION), "Invalid backup source")?;
+    check(
+        matches!(identity(&src)?, (APP, 1 | VERSION)),
+        "Invalid backup source",
+    )?;
     for suffix in ["", "-wal", "-shm", "-journal"] {
         let mut path = dest.as_os_str().to_owned();
         path.push(suffix);

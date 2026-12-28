@@ -34,7 +34,7 @@ fn propose(p: &mut Protocol) -> Value {
 #[test]
 fn catalog_matches_host_contract() {
     let tools = catalog(false)["tools"].as_array().unwrap().clone();
-    assert_eq!(tools.len(), 11);
+    assert_eq!(tools.len(), 13);
     for t in &tools {
         assert_eq!(t["inputSchema"]["type"], "object");
         assert!(!t["inputSchema"].to_string().contains("$ref"));

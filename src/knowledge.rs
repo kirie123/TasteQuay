@@ -27,6 +27,16 @@ pub enum Reference {
         notes: String,
         #[serde(default)]
         tags: Vec<String>,
+        mark: Option<Box<Mark>>,
+        embedding: Option<crate::similarity::Embedding>,
+    },
+    Similar {
+        project: String,
+        artifact_type: String,
+        reference_id: Option<String>,
+        embedding: Option<crate::similarity::Embedding>,
+        limit: Option<u32>,
+        offset: Option<u32>,
     },
     Search {
         /// Search personal plus this project. Omit to search personal only.
@@ -126,6 +136,14 @@ fn index(c: &Connection, rid: &str) -> Result<()> {
     )?;
     Ok(())
 }
+/// The family of "web/landing" is explicitly named "web/*". Plain keys
+/// never match another type just because its name happens to be similar.
+pub(crate) fn family(kind: &str) -> String {
+    match kind.rsplit_once('/') {
+        Some((parent, child)) if !parent.is_empty() && !child.is_empty() => format!("{parent}/*"),
+        _ => "*".to_owned(),
+    }
+}
 fn search(
     c: &Connection,
     project: &str,
@@ -155,12 +173,16 @@ fn search(
     let sql = format!(
         "WITH hits AS MATERIALIZED (
         SELECT r.seq,r.project=?1 AS local,{rank} AS score,r.created,r.id FROM {from}
-        WHERE r.project IN ('',?1) AND (?2='' OR r.kind IN ('*',?2)) AND {filter}
+        WHERE r.project IN ('',?1) AND (?2='' OR r.kind IN ('*',?2,?6)) AND {filter}
         ORDER BY local DESC,score,r.created DESC,r.id DESC LIMIT ?4 OFFSET ?5
     ) SELECT {REF} FROM hits h JOIN refs r ON r.seq=h.seq JOIN assets a ON a.id=r.asset_id
         ORDER BY h.local DESC,h.score,h.created DESC,h.id DESC"
     );
-    many(c, &sql, params![project, kind, term, limit, offset])
+    many(
+        c,
+        &sql,
+        params![project, kind, term, limit, offset, family(kind)],
+    )
 }
 pub fn references(c: &mut Connection, a: Reference, access: &Access) -> Result<Value> {
     match a {
@@ -172,6 +194,8 @@ pub fn references(c: &mut Connection, a: Reference, access: &Access) -> Result<V
             source,
             notes,
             tags,
+            mark,
+            embedding,
         } => {
             key(&project, "project", false)?;
             key(&artifact_type, "artifact_type", true)?;
@@ -188,10 +212,39 @@ pub fn references(c: &mut Connection, a: Reference, access: &Access) -> Result<V
             let rid = id("ref");
             tx.execute("INSERT INTO refs(id,project,kind,title,source,notes,tags,asset_id,created) VALUES(?,?,?,?,?,?,?,?,?)",
                 params![rid,project,artifact_type,title,source,notes,json!(tags).to_string(),asset.id,now()])?;
+            if let Some(mark) = mark {
+                mark.validate()?;
+                field(&mark.note, "note", 512, true)?;
+                tx.execute(
+                    "INSERT INTO annotations(ref_id,detail,created) VALUES(?,?,?)",
+                    params![rid, json!(mark).to_string(), now()],
+                )?;
+            }
+            if let Some(embedding) = embedding {
+                crate::similarity::insert(&tx, &rid, embedding)?;
+            }
             index(&tx, &rid)?;
             let out = get_ref(&tx, &rid)?;
             tx.commit()?;
             Ok(out)
+        }
+        Reference::Similar {
+            project,
+            artifact_type,
+            reference_id,
+            embedding,
+            limit,
+            offset,
+        } => {
+            let tx = c.transaction()?;
+            crate::similarity::similar(
+                &tx,
+                &project,
+                &artifact_type,
+                reference_id,
+                embedding,
+                page(limit, offset)?,
+            )
         }
         Reference::Annotate {
             reference_id: rid,
@@ -272,6 +325,13 @@ pub struct Learn {
     pub polarity: Polarity,
     /// Optional evidence. Must already be decided.
     pub review_id: Option<String>,
+    /// Separate drafts in this exact scope, never raw guesses.
+    #[serde(default)]
+    pub observation_ids: Vec<String>,
+    /// Inclusive UTC calendar date, YYYY-MM-DD.
+    pub valid_until: Option<String>,
+    /// Active rule in the exact same scope to retire only on approval.
+    pub supersedes: Option<String>,
 }
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -289,14 +349,21 @@ pub struct Rules {
 }
 const PREF:&str="json_object('preference_id',id,'project',project,'artifact_type',kind,'aspect',aspect,'rule',rule,
     'reason',reason,'exceptions',exceptions,'audience',audience,'channel',channel,'polarity',polarity,
-    'review_id',review_id,'status',state,'created',created,'confirmed',confirmed)";
+    'review_id',review_id,'valid_until',valid_until,'retired_by',retired_by,'supersedes',supersedes,
+    'status',CASE WHEN retired_by IS NOT NULL THEN 'retired' WHEN valid_until<date('now') THEN 'expired' ELSE state END,
+    'created',created,'confirmed',confirmed)";
 pub(crate) fn rule(c: &Connection, pid: &str) -> Result<Value> {
-    one(
+    let mut p = one(
         c,
         &format!("SELECT {PREF} FROM preferences WHERE id=?"),
         [pid],
         "preference",
-    )
+    )?;
+    let ids=many(c,"SELECT json_quote(observation_id) FROM evidence WHERE preference_id=? ORDER BY observation_id",[pid])?;
+    if !ids.is_empty() {
+        p["observation_ids"] = json!(ids);
+    }
+    Ok(p)
 }
 pub fn learn(c: &Connection, a: Learn) -> Result<Value> {
     key(&a.project, "project", false)?;
@@ -317,16 +384,43 @@ pub fn learn(c: &Connection, a: Learn) -> Result<Value> {
             "Review must be decided and match the project",
         )?;
     }
+    if let Some(until) = &a.valid_until {
+        let date = chrono::NaiveDate::parse_from_str(until, "%Y-%m-%d")
+            .map_err(|_| crate::invalid("Expected valid_until YYYY-MM-DD"))?;
+        check(
+            date.to_string() == *until
+                && until.len() == 10
+                && date >= chrono::Utc::now().date_naive(),
+            "Use today or a future date in YYYY-MM-DD",
+        )?;
+    }
+    if let Some(pid) = &a.supersedes {
+        check(c.prepare("SELECT 1 FROM active_rules WHERE id=? AND project=? AND kind=? AND audience=? AND channel=? AND aspect=?")?
+            .exists(params![pid,a.project,a.artifact_type,a.audience,a.channel,a.aspect])?,"Replacement must name an active rule in the same scope and aspect")?;
+    }
     let pid = id("pref");
-    c.execute("INSERT INTO preferences(id,project,kind,aspect,rule,reason,exceptions,audience,channel,polarity,review_id,state,created)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,'proposed',?)",params![pid,a.project,a.artifact_type,a.aspect,a.rule,a.reason,a.exceptions,a.audience,a.channel,
-            json!(a.polarity).as_str(),a.review_id,now()])?;
+    c.execute("INSERT INTO preferences(id,project,kind,aspect,rule,reason,exceptions,audience,channel,polarity,review_id,state,created,valid_until,supersedes)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,'proposed',?,?,?)",params![pid,a.project,a.artifact_type,a.aspect,a.rule,a.reason,a.exceptions,a.audience,a.channel,
+            json!(a.polarity).as_str(),a.review_id,now(),a.valid_until,a.supersedes])?;
+    crate::feedback::link(c, &pid, &a.observation_ids)?;
     rule(c, &pid)
 }
 pub fn confirm(c: &Connection, pid: &str) -> Result<Value> {
     let p = rule(c, pid)?;
     if p["status"] == "confirmed" {
         return Ok(p);
+    }
+    check(
+        p["status"] == "proposed",
+        "Expired or retired rules cannot be activated",
+    )?;
+    if let Some(old) = p["supersedes"].as_str() {
+        let n=c.execute("UPDATE preferences SET retired_by=? WHERE id=? AND id IN (SELECT id FROM active_rules)",params![pid,old])?;
+        if n != 1 {
+            return Err(crate::conflict(
+                "The rule to replace changed or expired. Review the proposal again.",
+            ));
+        }
     }
     let terms = terms(
         &format!("{} {} {}", p["aspect"], p["rule"], p["reason"]),
@@ -350,10 +444,17 @@ pub fn forget(c: &Connection, pid: &str) -> Result<Value> {
 }
 pub fn rules(c: &Connection, a: Rules) -> Result<Value> {
     let (n, o) = page(a.limit, a.offset)?;
+    check(
+        matches!(
+            a.state.as_deref(),
+            None | Some("proposed" | "confirmed" | "retired" | "expired")
+        ),
+        "Invalid preference state",
+    )?;
     let mut items = many(
         c,
         &format!(
-            "SELECT {PREF} FROM preferences WHERE (?1 IS NULL OR state=?1) AND (?4 IS NULL OR project=?4)
+            "SELECT {PREF} FROM preferences WHERE (?1 IS NULL OR CASE WHEN retired_by IS NOT NULL THEN 'retired' WHEN valid_until<date('now') THEN 'expired' ELSE state END=?1) AND (?4 IS NULL OR project=?4)
         ORDER BY (state='proposed') DESC,created DESC,id DESC LIMIT ?2 OFFSET ?3"
         ),
         params![a.state, n + 1, o, a.project],
@@ -378,6 +479,9 @@ pub struct Recall {
     /// Aspects specified by the current brief override saved preferences.
     #[serde(default)]
     pub skip_aspects: Vec<String>,
+    /// Only for explicit history. Unconfirmed quotes are never rules.
+    #[serde(default)]
+    pub include_observations: bool,
     /// Total records, default 8. At most 24.
     pub limit: Option<u32>,
     /// Conservative UTF-8 byte budget for the compact JSON result (512..32000).
@@ -396,6 +500,9 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
     key(&a.audience, "audience", false)?;
     check(a.skip_aspects.len() <= 64, "Too many skipped aspects")?;
     field(&a.task, "task", 2048, false)?;
+    for aspect in &a.skip_aspects {
+        key(aspect, "aspect", true)?;
+    }
     let query = terms(&a.task, true);
     let hit = if query.is_empty() {
         "?5=''"
@@ -403,17 +510,23 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
         "seq IN (SELECT rowid FROM pref_search WHERE pref_search MATCH ?5)"
     };
     let sql=format!("WITH ranked AS MATERIALIZED (
-        SELECT seq,(project=?1) AS project_match,(kind=?2) AS kind_match,
+        SELECT seq,(project=?1) AS project_match,(CASE WHEN kind=?2 THEN 2 WHEN kind='*' THEN 0 ELSE 1 END) AS kind_match,
         (audience!='')+(channel!='') AS specificity,{hit} AS relevant,confirmed,id
-        FROM preferences WHERE state='confirmed'
-        AND project IN ('',?1) AND kind IN ('*',?2) AND audience IN ('',?3) AND channel IN ('',?4)
+        FROM active_rules WHERE project IN ('',?1) AND kind IN ('*',?2,?6) AND audience IN ('',?3) AND channel IN ('',?4)
         ORDER BY project_match DESC,kind_match DESC,specificity DESC,relevant DESC,confirmed DESC,id DESC LIMIT 201)
         SELECT {PREF} FROM ranked JOIN preferences USING(seq,confirmed,id)
         ORDER BY project_match DESC,kind_match DESC,specificity DESC,relevant DESC,confirmed DESC,id DESC");
     let candidates = many(
         c,
         &sql,
-        params![a.project, a.artifact_type, a.audience, a.channel, query],
+        params![
+            a.project,
+            a.artifact_type,
+            a.audience,
+            a.channel,
+            query,
+            family(&a.artifact_type)
+        ],
     )?;
     let truncated = candidates.len() > 200;
     let mut prefs = Vec::new();
@@ -426,7 +539,13 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
         }
         let level = (
             p["project"] != "",
-            p["artifact_type"] != "*",
+            if p["artifact_type"] == a.artifact_type {
+                2
+            } else if p["artifact_type"] == "*" {
+                0
+            } else {
+                1
+            },
             u8::from(p["audience"] != "") + u8::from(p["channel"] != ""),
         );
         if let Some(old) = levels.get(&asp) {
@@ -447,10 +566,20 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
         limit as u32 + 1,
         0,
     )?;
-    // Interleave rules and references so one class cannot starve the other.
+    // Evidence is opt-in. Interleave it before references so large collections
+    // cannot starve requested feedback. A confirmed rule still gets first place.
+    let observations = if a.include_observations {
+        crate::feedback::recent(c, a, limit + 1)?
+    } else {
+        vec![]
+    };
     let mut items = Vec::with_capacity(limit);
-    for i in 0..prefs.len().max(refs.len()) {
-        for (group, maybe) in [("preferences", prefs.get(i)), ("references", refs.get(i))] {
+    for i in 0..prefs.len().max(refs.len()).max(observations.len()) {
+        for (group, maybe) in [
+            ("preferences", prefs.get(i)),
+            ("observations", observations.get(i)),
+            ("references", refs.get(i)),
+        ] {
             if let Some(item) = maybe {
                 if items.len() == limit {
                     return Ok(Matches {
@@ -472,15 +601,22 @@ pub(crate) fn matches(c: &Connection, a: &Recall, limit: usize) -> Result<Matche
 /// or data from other projects. The existence probes use the scope indexes.
 pub(crate) fn recall_result(c: &Connection, a: &Recall, page: &Matches) -> Result<Value> {
     let mut out = json!({"preferences":[],"references":[],"truncated":page.truncated});
+    let capture = crate::feedback::mode(c, &a.project)?;
+    if capture != "off" {
+        out["capture"] = json!(capture);
+    }
+    if a.include_observations {
+        out["observations"] = json!([]);
+    }
     if !page.items.is_empty() || page.truncated {
         return Ok(out);
     }
     let (rules, refs, any): (bool,bool,bool) = c.query_row(
-        "SELECT EXISTS(SELECT 1 FROM preferences WHERE state='confirmed' AND project IN ('',?1) AND kind IN ('*',?2)),
-                EXISTS(SELECT 1 FROM refs WHERE project IN ('',?1) AND kind IN ('*',?2)),
-                EXISTS(SELECT 1 FROM preferences WHERE state='confirmed' AND project IN ('',?1))
+        "SELECT EXISTS(SELECT 1 FROM active_rules WHERE project IN ('',?1) AND kind IN ('*',?2,?3)),
+                EXISTS(SELECT 1 FROM refs WHERE project IN ('',?1) AND kind IN ('*',?2,?3)),
+                EXISTS(SELECT 1 FROM active_rules WHERE project IN ('',?1))
                 OR EXISTS(SELECT 1 FROM refs WHERE project IN ('',?1))",
-        params![a.project,a.artifact_type], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))
+        params![a.project,a.artifact_type,family(&a.artifact_type)], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))
     )?;
     out["miss"] = if refs {
         json!({"reason":"reference_terms","next":"Retry once with shorter task keywords. Keep scope and overrides."})
@@ -489,7 +625,7 @@ pub(crate) fn recall_result(c: &Connection, a: &Recall, page: &Matches) -> Resul
     } else if any {
         json!({"reason":"other_types","next":"Retry only a known type synonym. Keep other filters."})
     } else {
-        json!({"reason":"no_scoped_material","next":"Use the brief. No saved style applies. Keep edit feedback local."})
+        json!({"reason":"no_scoped_material","next":"Use the brief. No saved style applies. Check capture before recording feedback."})
     };
     Ok(out)
 }

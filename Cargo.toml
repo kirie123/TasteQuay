@@ -1,11 +1,16 @@
 [package]
 name = "tastequay"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.91"
 repository = "https://github.com/kirie123/TasteQuay"
 description = "Local, human-reviewed creative comparisons and reusable preferences for agents"
 license = "MIT"
+homepage = "https://kirie123.github.io/TasteQuay/"
+readme = "README.md"
+keywords = ["mcp", "codex", "claude-code", "preferences", "design"]
+categories = ["command-line-utilities", "database"]
+exclude = ["/.github/", "/docs/images/", "/docs/index.html", "/docs/guide.*", "/docs/sitemap.xml", "/docs/tastequay.png", "/docs/.nojekyll", "/dist/", "/target/"]
 publish = ["crates-io"]
 
 [dependencies]

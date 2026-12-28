@@ -1,9 +1,16 @@
 # 安装、迁移与日常维护
 
+## 版本升级
+
+0.2.0 的库版本为 2。已有库建议在打开前先执行 `tastequay backup before-upgrade.sqlite3`，确认目标文件名尚未使用。结束旧客户端，更新所有宿主。第一次启动新服务或运行 stats 等打开库的命令会在事务内升级。旧程序无法打开已升级的库。需要回退时使用 0.1 和升级前的副本恢复到空目录。0.2 也支持从版本 1 的备份恢复到新目录。
+
+备份包含反馈、附件和捕获授权。仅迁移规则时使用 [style export 和 import](feedback.md)，分享前人工检查文本。
+
 ## 选择入口
 
 | 已有环境 | 操作 |
 | --- | --- |
+| 已有 Cargo 和本机 C 工具链 | `cargo install tastequay --locked` |
 | 已有可执行文件和 Codex CLI | `tastequay install codex` |
 | 已有可执行文件和 Claude Code CLI | `tastequay install claude` |
 | 已经克隆源码 | `cargo build --release --locked`，然后用 `target/release` 中的程序安装 |

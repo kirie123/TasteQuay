@@ -2,7 +2,7 @@
 
 默认入口是 `tastequay mcp`。宿主通过标准输入输出交换逐行 JSON-RPC。随附的 [Skill](../plugins/tastequay/skills/tastequay/SKILL.md) 只放常用步骤，[操作示例](../plugins/tastequay/skills/tastequay/references/workflow.md) 按需阅读。普通编程任务不需要查询品味库。
 
-日常创作默认只读，按用户要求的数量交付。两张图标、三道采访题都可以是一份任务的多个成品。只有明确要求比较、选稿，或继续已有评审时才进入评审流程。查历史只读已有记录。一次修改只影响当前任务，有明确的长期记忆请求才发起偏好提案。
+日常创作默认只读，按用户要求的数量交付。两张图标、三道采访题都可以是一份任务的多个成品。只有明确要求比较、选稿，或继续已有评审时才进入评审流程。查历史只读已有记录。[项目反馈记录](feedback.md)必须先获授权。一次修改不会改变正式规则，有明确的长期记忆请求才发起偏好提案。
 
 ## 控制上下文
 
@@ -32,7 +32,7 @@
 }
 ```
 
-这次用户明确要求了配色，因此跳过旧配色规则。项目为空时只查个人范围。带项目名会同时考虑项目和个人范围。作品类型必填，受众和渠道要与保存时的名字一致。使用稳定、简短的键。活动名、任务标题放在 `task`，不要拼进项目名。
+这次用户明确要求了配色，因此跳过旧配色规则。项目为空时只查个人范围。带项目名会同时考虑项目和个人范围。作品类型必填，可明确使用 `web/*` 表示 `web/home` 等直接子类型。受众和渠道要与保存时的名字一致。使用稳定、简短的键。活动名、任务标题放在 `task`，不要拼进项目名。
 
 `taste_list` 用来定位记录。给出精确项目名和 `state="confirmed"` 后，列表仍可能包含不符合当前受众或渠道的规则。摘要列出 `audience` 和 `channel`，空字符串表示该项不限。`scope_partial=true` 表示范围字段未完整显示，可按 ID 打开 `detail` 或单个字段。除非用户要求查看全库，偏好列表和任务列表都应指定项目。省略项目会查全库，不能作为跨项目的回退策略。
 
@@ -134,5 +134,5 @@
 ## 其他入口
 
 - CLI 精简模式与默认 MCP 使用同一套参数。例如 `echo '{"artifact_type":"poster"}' | tastequay call --compact taste_recall -`。图片不会以 base64 打印到终端，改用 `export`。
-- `tastequay tools --compact` 输出默认工具定义。需要完整 JSON Schema 的集成方可用 `tastequay tools`、`tastequay mcp --full-tools` 或 `tastequay call <操作名> <JSON|@文件|->`。该模式有 11 个直接工具，评审用 `review_get`，单图用 `reference_manage` 的 `preview`，没有默认模式的统一文本上限。
+- `tastequay tools --compact` 输出默认工具定义。需要完整 JSON Schema 的集成方可用 `tastequay tools`、`tastequay mcp --full-tools` 或 `tastequay call <操作名> <JSON|@文件|->`。该模式有 13 个直接工具，评审用 `review_get`，单图用 `reference_manage` 的 `preview`，没有默认模式的统一文本上限。
 - 遇到 `conflict` 先重新读取当前轮次，`busy` 短暂等待后再核对状态，`forbidden` 不要通过切换入口绕过。传输中断时，先检查提交是否已生效。
